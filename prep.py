@@ -120,6 +120,19 @@ def assign_gu(s, geojson_path):
     return s
 
 
+def daily_table(b, keep_ids, path="stops_daily.csv"):
+    """line 그래프용: 평일 또는 주말 하루 평균 승하차가 100명 이하인 정류장만 날짜별 승하차를 따로 저장한다.
+    (대시보드의 유령 기준이 최대 100명이라 그 밖의 정류장은 필요 없다. 파일을 작게 유지하려는 것)"""
+    days = sorted(b["사용일자"].unique())
+    daily = b[b["표준버스정류장ID"].isin(keep_ids)].groupby(["표준버스정류장ID", "사용일자"])[["승차", "하차"]].sum()
+    idx = pd.MultiIndex.from_product([sorted(keep_ids), days], names=daily.index.names)
+    daily = daily.reindex(idx, fill_value=0).reset_index()
+    daily["승하차"] = (daily["승차"] + daily["하차"]).astype(int)
+    daily = daily.rename(columns={"표준버스정류장ID": "NODE_ID", "사용일자": "날짜"})[["NODE_ID", "날짜", "승하차"]]
+    daily.to_csv(path, index=False, encoding="utf-8-sig")
+    print(f"저장: {path} ({len(daily):,}행)")
+
+
 def main(board_path, route_path, geo_path):
     print("1) 승하차 읽기")
     b = load_boarding(board_path)
@@ -160,6 +173,10 @@ def main(board_path, route_path, geo_path):
     print("\n앞뒤 정류장 최소 거리(m) 분포:")
     print(kept["앞뒤최소거리_m"].describe().round(0).to_string())
     print("\n저장: stops_summary.csv")
+
+    print("6) line 그래프용 날짜별 표")
+    low = (s[["평일_승차", "평일_하차"]].sum(axis=1) <= 100) | (s[["주말_승차", "주말_하차"]].sum(axis=1) <= 100)
+    daily_table(b, set(s.loc[low, "NODE_ID"].astype(str)))
 
 
 if __name__ == "__main__":
