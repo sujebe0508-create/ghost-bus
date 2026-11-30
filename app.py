@@ -51,8 +51,17 @@ def load_gu():
         return json.load(f)
 
 
+@st.cache_data
+def load_daily():
+    dd = pd.read_csv("stops_daily.csv", dtype={"NODE_ID": str, "날짜": str})
+    dd["날짜"] = pd.to_datetime(dd["날짜"])
+    return dd
+
+
 df = load()
 GU = load_gu()
+DAILY = load_daily()
+HOLIDAYS = {pd.Timestamp(v) for v in ["2026-10-03", "2026-10-05", "2026-10-09"]}
 
 # ---------------- 디자인(CSS) ----------------
 st.markdown("""
@@ -313,61 +322,37 @@ with tab1:
         st.markdown(f'<p class="foot">▶ 표시가 고른 구({pick_gu})예요. 이 그래프는 비교를 위해 늘 서울 전체 구를 보여 줘요.</p>',
                     unsafe_allow_html=True)
 
-    # ---- 그래프 02-2: 전체 정류장 수 × 유령 정류장 수 ----
+    # ---- 그래프 02-2: 구별 유령 비율 vs 서울 평균 ----
     rel = base.groupby("구").agg(전체=("유령", "size"), 유령=("유령", "sum")).drop("서울 밖", errors="ignore").reset_index()
-    avg_rate = rel["유령"].sum() / rel["전체"].sum() if rel["전체"].sum() else 0
-    rel["기대"] = rel["전체"] * avg_rate
-    rel["차이"] = rel["유령"] - rel["기대"]
-    corr2 = rel["전체"].corr(rel["유령"]) if len(rel) > 2 else float("nan")
-    over = rel.sort_values("차이", ascending=False).head(2)
-    under = rel.sort_values("차이").head(2)
+    avg_rate = rel["유령"].sum() / rel["전체"].sum() * 100 if rel["전체"].sum() else 0
+    rel["비율"] = rel["유령"] / rel["전체"] * 100
+    rel = rel.sort_values("비율")
+    n_over = int((rel["비율"] > avg_rate).sum())
+    top2 = rel.tail(2)["구"].tolist()[::-1]
     section("02-2", "정류장이 많다고 유령도 많은 건 아니다",
-            f"점 하나가 구 하나예요. 점선은 서울 평균 비율({avg_rate * 100:.1f}%)대로라면 있어야 할 유령 수예요. "
-            f"점선보다 위에 있으면 정류장 수에 비해 유령이 많은 구, 아래면 적은 구예요. "
-            f"상관계수는 {corr2:.2f}로 같이 늘기는 하지만 딱 비례하지는 않아요. "
-            f"평균보다 많이 튀는 곳은 {over.iloc[0]['구']}, {over.iloc[1]['구']}, 가장 적은 곳은 {under.iloc[0]['구']}, {under.iloc[1]['구']}예요.")
-    xmin_r, xmax_r = max(0, rel["전체"].min() - 40), rel["전체"].max() * 1.06
-    ymax_r = max(rel["유령"].max(), xmax_r * avg_rate) * 1.15 + 1
-
-    # 이름표가 겹치지 않게 위/아래/오른쪽/왼쪽 중 빈자리를 고른다(대략 픽셀을 데이터 단위로 바꿔 계산)
-    px_x = (xmax_r - xmin_r) / 950
-    px_y = (ymax_r + 2) / 360
-    # 점 자체도 장애물로 넣어 이름표가 다른 점을 덮지 않게 한다
-    placed = [(x - 6 * px_x, y - 6 * px_y, x + 6 * px_x, y + 6 * px_y) for x, y in zip(rel["전체"], rel["유령"])]
-    positions = {}
-    for r in rel.sort_values("유령", ascending=False).itertuples():
-        w, h = len(r.구) * 12 * px_x, 14 * px_y
-        cands = {"top center": (r.전체 - w / 2, r.유령 + 7 * px_y), "bottom center": (r.전체 - w / 2, r.유령 - 7 * px_y - h),
-                 "middle right": (r.전체 + 8 * px_x, r.유령 - h / 2), "middle left": (r.전체 - 8 * px_x - w, r.유령 - h / 2)}
-        choice = "top center"
-        for pos, (x0, y0) in cands.items():
-            box = (x0, y0, x0 + w, y0 + h)
-            if all(box[2] < b[0] or box[0] > b[2] or box[3] < b[1] or box[1] > b[3] for b in placed):
-                choice = pos
-                break
-        x0, y0 = cands[choice]
-        placed.append((x0, y0, x0 + w, y0 + h))
-        positions[r.구] = choice
+            f"구마다 전체 정류장 중 유령 정류장이 몇 %인지예요. 세로 점선이 서울 평균({avg_rate:.1f}%)이에요. "
+            f"정류장 수에 딱 비례한다면 모든 막대가 점선 근처에 모여야 하는데, 실제로는 {top2[0]}·{top2[1]}처럼 평균의 두 배가 넘는 구도 있고 "
+            f"유령이 한 곳도 없는 구도 있어요. 평균보다 높은 구는 25개 중 {n_over}개예요.")
+    over = rel["비율"] > avg_rate
+    ylab2 = [f"▶ {g}" if g == pick_gu else g for g in rel["구"]]
     fig_r = go.Figure()
-    fig_r.add_trace(go.Scatter(x=[xmin_r, xmax_r], y=[xmin_r * avg_rate, xmax_r * avg_rate], mode="lines", name=f"서울 평균 비율 {avg_rate * 100:.1f}%",
-                               line=dict(color=MUTED, dash="dash", width=2), hoverinfo="skip"))
-    sel = rel["구"] == pick_gu
+    for flag, name, color in [(True, "서울 평균보다 높음", BLUE), (False, "서울 평균보다 낮음", "#a9cdf5")]:
+        m = over == flag
+        fig_r.add_trace(go.Bar(
+            x=rel.loc[m, "비율"], y=[y for y, k in zip(ylab2, m) if k], orientation="h", name=name,
+            marker=dict(color=color, line=dict(width=0)),
+            customdata=rel.loc[m, ["전체", "유령"]].values,
+            hovertemplate="<b>%{y}</b><br>%{x:.1f}% (전체 %{customdata[0]}곳 중 %{customdata[1]}곳)<extra></extra>"))
     fig_r.add_trace(go.Scatter(
-        x=rel["전체"], y=rel["유령"], mode="markers+text", name="구",
-        text=rel["구"], textposition=[positions[g] for g in rel["구"]], textfont=dict(size=11, color=INK),
-        marker=dict(size=[16 if v else 11 for v in sel], color=[NAVY if v else BLUE for v in sel],
-                    line=dict(color="white", width=2)),
-        customdata=rel[["비율" if "비율" in rel else "유령", "기대"]].assign(비율=rel["유령"] / rel["전체"] * 100)[["비율", "기대"]].values,
-        hovertemplate="<b>%{text}</b><br>전체 %{x}곳 중 유령 %{y}곳 (%{customdata[0]:.1f}%)"
-                      "<br>평균대로라면 %{customdata[1]:.1f}곳<extra></extra>"))
-    fig_r.add_annotation(x=xmin_r + (xmax_r - xmin_r) * 0.02, y=ymax_r * 0.95, text="▲ 평균보다 유령이 많은 쪽", showarrow=False,
-                         xanchor="left", font=dict(color=MUTED, size=12))
-    fig_r.add_annotation(x=xmax_r * 0.99, y=-1.5, text="평균보다 유령이 적은 쪽 ▼", showarrow=False,
-                         xanchor="right", yanchor="bottom", font=dict(color=MUTED, size=12))
-    fig_r.update_layout(height=480, showlegend=True,
-                        xaxis=dict(title="구의 전체 정류장 수 (곳)", range=[xmin_r, xmax_r]),
-                        yaxis=dict(title="구의 유령 정류장 수 (곳)", range=[-2, ymax_r]),
-                        legend=dict(orientation="h", y=1.06, x=0))
+        x=rel["비율"], y=ylab2, mode="text", showlegend=False, hoverinfo="skip", cliponaxis=False,
+        text=[f"  {r:.1f}%" for r in rel["비율"]], textposition="middle right", textfont=dict(size=12, color=MUTED)))
+    fig_r.add_vline(x=avg_rate, line_dash="dash", line_color=INK, line_width=2)
+    fig_r.add_annotation(x=avg_rate, y=1.0, yref="paper", text=f"서울 평균 {avg_rate:.1f}%", showarrow=False,
+                         xanchor="left", yanchor="bottom", xshift=4, font=dict(color=INK, size=12))
+    fig_r.update_layout(barmode="overlay", height=max(440, 26 * len(rel)), bargap=0.3,
+                        yaxis=dict(title=None, categoryorder="array", categoryarray=ylab2),
+                        xaxis=dict(title="전체 정류장 중 유령 정류장 비율 (%)", range=[0, rel["비율"].max() * 1.25 + 0.5], ticksuffix="%"),
+                        legend=dict(orientation="h", y=1.06, x=0, traceorder="normal"))
     st.plotly_chart(fig_r, width="stretch", config=CHART_CFG)
 
 # ======================= 탭 2: 왜 비었을까 =======================
@@ -412,6 +397,77 @@ with tab2:
     fig3.update_layout(height=260, yaxis=dict(autorange="reversed", title=None),
                        xaxis=dict(title="정류장 수 (곳)", range=[0, max(1, cnt.max()) * 1.18]), showlegend=False)
     st.plotly_chart(fig3, width="stretch", config=CHART_CFG)
+
+    # ---- 그래프 03-2: 정류장 하나의 10월 날짜별 이용객 (line) ----
+    section("03-2", "날짜별로 보면 이유가 보인다",
+            "정류장 하나를 골라 10월 한 달 하루 이용객을 선으로 그렸어요. 회색 띠는 주말과 연휴예요. "
+            "'주말에만 빔' 정류장은 회색 띠마다 뚝 떨어지고, '평일에만 빔' 정류장은 반대로 올라가요.")
+    cand = typed[typed["NODE_ID"].isin(set(DAILY["NODE_ID"]))].copy()
+    cand["표시"] = cand["정류소명"] + " (" + cand["구"] + " · " + cand["ARS_ID"] + ") · " + cand["유형"]
+    cand = cand.sort_values(["유형", "평일승하차"], ascending=[True, False])
+    with st.container(key="chart_bar_line"):
+        bar_title("이 그래프에만 걸리는 조건")
+        l1, l2, _ = st.columns([1.2, 2, 0.8])
+        line_type = l1.selectbox("유형", TYPE_ORDER, index=2, key="line_type")
+        opts = cand[cand["유형"] == line_type]
+        if line_type == TYPE_ORDER[2]:
+            opts = opts.sort_values("평일승하차", ascending=False)
+        elif line_type == TYPE_ORDER[3]:
+            opts = opts.sort_values("주말승하차", ascending=False)
+        labels_l = opts["표시"].tolist()
+        default_i = next((i for i, t in enumerate(labels_l) if t.startswith("대륭테크노타운12차")), 0)
+        pick_stop = l2.selectbox("정류장 고르기 (유형 안에서 차이가 큰 순)", labels_l, index=default_i if labels_l else None,
+                                 key="line_stop") if labels_l else None
+    if pick_stop:
+        row = opts[opts["표시"] == pick_stop].iloc[0]
+        ser = (DAILY[DAILY["NODE_ID"] == row["NODE_ID"]].set_index("날짜")["승하차"]
+               .reindex(pd.date_range("2026-10-01", "2026-10-31")))  # 10/27은 자료가 없어 빈칸
+        off = [dd_ for dd_ in ser.index if dd_.dayofweek >= 5 or dd_ in HOLIDAYS]
+        figl = go.Figure()
+        for dd_ in off:
+            figl.add_vrect(x0=dd_ - pd.Timedelta(hours=12), x1=dd_ + pd.Timedelta(hours=12),
+                           fillcolor="#e9edf4", line_width=0, layer="below")
+        groups, cur = [], []
+        for dd_ in off:
+            if cur and (dd_ - cur[-1]).days > 1:
+                groups.append(cur)
+                cur = []
+            cur.append(dd_)
+        if cur:
+            groups.append(cur)
+        for g in groups:
+            figl.add_annotation(x=g[0] + (g[-1] - g[0]) / 2, y=1.0, yref="paper", yanchor="bottom", showarrow=False,
+                                text="연휴" if any(x in HOLIDAYS for x in g) else "주말", font=dict(color=MUTED, size=12))
+        figl.add_trace(go.Scatter(
+            x=ser.index, y=ser.values, mode="lines+markers", connectgaps=False, name=row["정류소명"],
+            line=dict(color=TYPE_COLOR[row["유형"]], width=3),
+            marker=dict(size=8, color=TYPE_COLOR[row["유형"]], line=dict(color="white", width=1.5)),
+            hovertemplate="10월 %{x|%d}일<br>%{y}명<extra></extra>"))
+        figl.add_annotation(x=pd.Timestamp("2026-10-27"), y=0.5, yref="paper", text="자료 없음", showarrow=False,
+                            font=dict(color=MUTED, size=11))
+        figl.update_layout(height=380, showlegend=False, margin=dict(l=0, r=10, t=40, b=0),
+                           xaxis=dict(range=[pd.Timestamp("2026-09-30 12:00"), pd.Timestamp("2026-10-31 12:00")],
+                                      dtick=86400000, tickformat="%d", title="10월 (일)"),
+                           yaxis=dict(title="하루 승하차 (명)", rangemode="tozero"))
+        st.plotly_chart(figl, width="stretch", config=CHART_CFG)
+        st.markdown(f'<p class="foot">{row["정류소명"]}({row["구"]}): 평일 하루 평균 {row["평일승하차"]:.0f}명, '
+                    f'주말·연휴 하루 평균 {row["주말승하차"]:.0f}명</p>', unsafe_allow_html=True)
+
+    # ---- 그래프 03-3: 구 × 유형 (heatmap) ----
+    hm_src = base[base["유형"].notna() & (base["구"] != "서울 밖")]
+    hm = pd.crosstab(hm_src["구"], hm_src["유형"]).reindex(columns=TYPE_ORDER, fill_value=0)
+    hm = hm.loc[hm.sum(axis=1).sort_values().index]
+    section("03-3", "구마다 어떤 유령이 많을까",
+            "칸이 진할수록 정류장이 많아요. 늘 비는 정류장이 몰린 구와, 주말에만 비는 정류장이 몰린 구가 달라요.")
+    hm_y = [f"▶ {g}" if g == pick_gu else g for g in hm.index]
+    figh = go.Figure(go.Heatmap(
+        z=hm.values, x=[c.replace(", ", ",<br>") for c in hm.columns], y=hm_y,
+        text=hm.astype(str).where(hm > 0, "").values, texttemplate="%{text}", textfont=dict(size=12),
+        colorscale=[[0, "#f4f7fc"], [0.15, "#cfe2fb"], [0.5, "#6fa8ec"], [1, NAVY]], xgap=3, ygap=3,
+        colorbar=dict(title="정류장 수", thickness=12), hovertemplate="<b>%{y}</b> · %{x}<br>%{z}곳<extra></extra>"))
+    figh.update_layout(height=max(500, 28 * len(hm) + 90), margin=dict(l=0, r=10, t=70, b=0),
+                       xaxis=dict(side="top", showgrid=False), yaxis=dict(showgrid=False))
+    st.plotly_chart(figh, width="stretch", config=CHART_CFG)
 
     with st.container(key="chart_bar_type"):
         bar_title("아래 목록에만 걸리는 조건")
