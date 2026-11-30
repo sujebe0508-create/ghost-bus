@@ -6,6 +6,7 @@
 import json
 import math
 
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -322,38 +323,62 @@ with tab1:
         st.markdown(f'<p class="foot">▶ 표시가 고른 구({pick_gu})예요. 이 그래프는 비교를 위해 늘 서울 전체 구를 보여 줘요.</p>',
                     unsafe_allow_html=True)
 
-    # ---- 그래프 02-2: 구별 유령 비율 vs 서울 평균 ----
-    rel = base.groupby("구").agg(전체=("유령", "size"), 유령=("유령", "sum")).drop("서울 밖", errors="ignore").reset_index()
-    avg_rate = rel["유령"].sum() / rel["전체"].sum() * 100 if rel["전체"].sum() else 0
-    rel["비율"] = rel["유령"] / rel["전체"] * 100
-    rel = rel.sort_values("비율")
-    n_over = int((rel["비율"] > avg_rate).sum())
-    top2 = rel.tail(2)["구"].tolist()[::-1]
+    # ---- 그래프 02-2: 전체 정류장 수 × 유령 정류장 수 (산점도 + 추세선) ----
+    rel = (base[base["구"] != "서울 밖"].groupby("구")
+           .agg(전체=("유령", "size"), 유령=("유령", "sum")).reset_index())
+    slope, intercept = np.polyfit(rel["전체"], rel["유령"], 1) if len(rel) > 2 else (0.0, 0.0)
+    rel["추세"] = slope * rel["전체"] + intercept
+    rel["벗어남"] = rel["유령"] - rel["추세"]
+    sd = rel["벗어남"].std()
+    rel["유독"] = rel["벗어남"] > sd  # 추세선보다 표준편차 1개 이상 위에 있는 구
+    corr = rel["전체"].corr(rel["유령"]) if len(rel) > 2 else float("nan")
+    strength = "뚜렷한 편" if corr >= 0.7 else ("어느 정도 있지만 흩어진 편" if corr >= 0.4 else "약한 편")
+    odd = rel[rel["유독"]].sort_values("벗어남", ascending=False)
     section("02-2", "정류장이 많다고 유령도 많은 건 아니다",
-            f"구마다 전체 정류장 중 유령 정류장이 몇 %인지예요. 세로 점선이 서울 평균({avg_rate:.1f}%)이에요. "
-            f"정류장 수에 딱 비례한다면 모든 막대가 점선 근처에 모여야 하는데, 실제로는 {top2[0]}·{top2[1]}처럼 평균의 두 배가 넘는 구도 있고 "
-            f"유령이 한 곳도 없는 구도 있어요. 평균보다 높은 구는 25개 중 {n_over}개예요.")
-    over = rel["비율"] > avg_rate
-    ylab2 = [f"▶ {g}" if g == pick_gu else g for g in rel["구"]]
+            "점 하나가 자치구 하나예요. 가로는 구의 전체 정류장 수, 세로는 유령 정류장 수, 점선은 둘의 관계를 나타낸 추세선이에요. "
+            "점들이 추세선을 따라 오른쪽 위로 모이면 정류장이 많은 구일수록 유령도 많다는 뜻이고, 흩어져 있으면 뚜렷한 관계가 없다는 뜻이에요. "
+            f"지금 상관계수는 {corr:.2f}로 관계가 {strength}예요. "
+            f"추세선보다 유독 위에 있는 구는 {', '.join(odd['구']) if len(odd) else '없어요'}" + ("예요." if len(odd) else ""))
+
+    xmin_r, xmax_r = max(0, rel["전체"].min() - 40), rel["전체"].max() * 1.06
+    ymax_r = max(rel["유령"].max(), slope * xmax_r + intercept) * 1.15 + 2
+    # 이름표가 점이나 다른 이름표와 겹치지 않게 위/아래/오른쪽/왼쪽 중 빈자리를 고른다
+    px_x, px_y = (xmax_r - xmin_r) / 950, (ymax_r + 3) / 400
+    placed = [(x - 6 * px_x, y - 6 * px_y, x + 6 * px_x, y + 6 * px_y) for x, y in zip(rel["전체"], rel["유령"])]
+    positions = {}
+    for r in rel.sort_values("유령", ascending=False).itertuples():
+        w, h = len(r.구) * 13 * px_x, 15 * px_y
+        cands = {"top center": (r.전체 - w / 2, r.유령 + 8 * px_y), "bottom center": (r.전체 - w / 2, r.유령 - 8 * px_y - h),
+                 "middle right": (r.전체 + 9 * px_x, r.유령 - h / 2), "middle left": (r.전체 - 9 * px_x - w, r.유령 - h / 2)}
+        choice = "top center"
+        for pos, (x0, y0) in cands.items():
+            box = (x0, y0, x0 + w, y0 + h)
+            if all(box[2] < q[0] or box[0] > q[2] or box[3] < q[1] or box[1] > q[3] for q in placed):
+                choice = pos
+                break
+        x0, y0 = cands[choice]
+        placed.append((x0, y0, x0 + w, y0 + h))
+        positions[r.구] = choice
+
     fig_r = go.Figure()
-    for flag, name, color in [(True, "서울 평균보다 높음", BLUE), (False, "서울 평균보다 낮음", "#a9cdf5")]:
-        m = over == flag
-        fig_r.add_trace(go.Bar(
-            x=rel.loc[m, "비율"], y=[y for y, k in zip(ylab2, m) if k], orientation="h", name=name,
-            marker=dict(color=color, line=dict(width=0)),
-            customdata=rel.loc[m, ["전체", "유령"]].values,
-            hovertemplate="<b>%{y}</b><br>%{x:.1f}% (전체 %{customdata[0]}곳 중 %{customdata[1]}곳)<extra></extra>"))
     fig_r.add_trace(go.Scatter(
-        x=rel["비율"], y=ylab2, mode="text", showlegend=False, hoverinfo="skip", cliponaxis=False,
-        text=[f"  {r:.1f}%" for r in rel["비율"]], textposition="middle right", textfont=dict(size=12, color=MUTED)))
-    fig_r.add_vline(x=avg_rate, line_dash="dash", line_color=INK, line_width=2)
-    fig_r.add_annotation(x=avg_rate, y=1.0, yref="paper", text=f"서울 평균 {avg_rate:.1f}%", showarrow=False,
-                         xanchor="left", yanchor="bottom", xshift=4, font=dict(color=INK, size=12))
-    fig_r.update_layout(barmode="overlay", height=max(440, 26 * len(rel)), bargap=0.3,
-                        yaxis=dict(title=None, categoryorder="array", categoryarray=ylab2),
-                        xaxis=dict(title="전체 정류장 중 유령 정류장 비율 (%)", range=[0, rel["비율"].max() * 1.25 + 0.5], ticksuffix="%"),
-                        legend=dict(orientation="h", y=1.06, x=0, traceorder="normal"))
+        x=[xmin_r, xmax_r], y=[slope * xmin_r + intercept, slope * xmax_r + intercept], mode="lines",
+        name=f"추세선 (상관계수 {corr:.2f})", line=dict(color=INK, dash="dash", width=2), hoverinfo="skip"))
+    sizes = [17 if g_ == pick_gu else 13 for g_ in rel["구"]]
+    fig_r.add_trace(go.Scatter(
+        x=rel["전체"], y=rel["유령"], mode="markers+text", name="자치구",
+        text=rel["구"], textposition=[positions[g_] for g_ in rel["구"]], textfont=dict(size=12, color=INK),
+        marker=dict(size=sizes, color=[NAVY if g_ == pick_gu else "#9aa4b2" for g_ in rel["구"]],
+                    line=dict(color="white", width=2)),
+        customdata=rel[["추세"]].values,
+        hovertemplate="<b>%{text}</b><br>전체 %{x}곳 · 유령 %{y}곳<br>추세선대로라면 %{customdata[0]:.1f}곳<extra></extra>"))
+    fig_r.update_layout(height=520, margin=dict(l=0, r=10, t=40, b=0),
+                        xaxis=dict(title="구의 전체 버스 정류장 수 (곳)", range=[xmin_r, xmax_r]),
+                        yaxis=dict(title="구의 유령 정류장 수 (곳)", range=[-3, ymax_r]),
+                        legend=dict(orientation="h", y=1.08, x=0, traceorder="normal"))
     st.plotly_chart(fig_r, width="stretch", config=CHART_CFG)
+    if pick_gu != "서울 전체":
+        st.markdown(f'<p class="foot">진한 큰 점이 고른 구({pick_gu})예요.</p>', unsafe_allow_html=True)
 
 # ======================= 탭 2: 왜 비었을까 =======================
 with tab2:
