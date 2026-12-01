@@ -263,13 +263,13 @@ with tab1:
         customdata=ghosts[["정류소명", "구", "승하차", "걷는시간_분"]].values,
         hovertemplate="<b>%{customdata[0]}</b> (%{customdata[1]})<br>하루 %{customdata[2]:.1f}명<br>"
                       "대안 정류장까지 걸어서 %{customdata[3]:.1f}분<extra></extra>"))
-    center = {"lat": d["Y좌표"].mean(), "lon": d["X좌표"].mean()} if n_all else {"lat": 37.56, "lon": 126.99}
+    center = ({"lat": 37.562, "lon": 126.98} if pick_gu == "서울 전체" else {"lat": d["Y좌표"].mean(), "lon": d["X좌표"].mean()}) if n_all else {"lat": 37.562, "lon": 126.98}
     fig.update_layout(map=dict(style="white-bg", center=center, zoom=10 if pick_gu == "서울 전체" else 12,
                                layers=[{"source": GU, "type": "fill", "color": "#f3f5f9", "below": "traces"},
                                        {"source": GU, "type": "line", "color": "#9aa4b2", "line": {"width": 1}, "below": "traces"}]),
-                      height=560, margin=dict(l=0, r=0, t=0, b=0), legend=dict(y=0.99, x=0.01, bgcolor="rgba(255,255,255,0.85)"))
+                      height=600, margin=dict(l=0, r=0, t=0, b=0), legend=dict(y=0.99, x=0.01, bgcolor="rgba(255,255,255,0.85)"))
     # 확대는 자유롭게, 축소는 서울 전체가 보이는 크기까지만. 끌어도 서울 밖으로는 못 나간다.
-    fig.update_layout(map_bounds=dict(west=126.70, east=127.26, south=37.41, north=37.72))
+    fig.update_layout(map_bounds=dict(west=126.62, east=127.34, south=37.38, north=37.79))
     st.plotly_chart(fig, width="stretch", config={**CHART_CFG, "scrollZoom": True})
 
     # ---- 그래프 2: 구별 막대 ----
