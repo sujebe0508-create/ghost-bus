@@ -268,7 +268,11 @@ with tab1:
                                layers=[{"source": GU, "type": "fill", "color": "#f3f5f9", "below": "traces"},
                                        {"source": GU, "type": "line", "color": "#9aa4b2", "line": {"width": 1}, "below": "traces"}]),
                       height=560, margin=dict(l=0, r=0, t=0, b=0), legend=dict(y=0.99, x=0.01, bgcolor="rgba(255,255,255,0.85)"))
-    st.plotly_chart(fig, width="stretch", config=CHART_CFG)
+    # 지도는 마우스 휠로 확대되거나 끌려서 다른 곳으로 가지 않게 고정한다(점 위 설명은 그대로 뜬다)
+    # 끌어도 서울 밖으로 못 나가게 지도 범위를 서울 경계에 묶는다
+    fig.update_layout(dragmode=False,
+                      map_bounds=dict(west=126.70, east=127.26, south=37.41, north=37.72))
+    st.plotly_chart(fig, width="stretch", config={**CHART_CFG, "scrollZoom": False, "doubleClick": False})
 
     # ---- 그래프 2: 구별 막대 ----
     gu = base.groupby("구").agg(전체=("유령", "size"), 유령=("유령", "sum")).drop("서울 밖", errors="ignore").reset_index()
