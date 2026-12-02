@@ -384,6 +384,30 @@ with tab1:
 
 # ======================= 탭 2: 왜 비었을까 =======================
 with tab2:
+    # ---- 그래프 03-0: 어느 날 기준으로 세느냐에 따라 유령 수가 달라진다 ----
+    wd_tot = d["평일승하차"] <= ghost_max
+    we_tot = d["주말승하차"] <= ghost_max
+    all_tot = (d["전체_승차"] + d["전체_하차"]) <= ghost_max
+    n_wd, n_all30, n_we = int(wd_tot.sum()), int(all_tot.sum()), int(we_tot.sum())
+    hidden = int((we_tot & ~all_tot).sum())
+    section("03-0", "평균만 보면 놓치는 정류장이 있다",
+            f"같은 기준(하루 {ghost_max}명 이하)인데 어느 날로 세느냐에 따라 유령 정류장 수가 달라요. "
+            f"평일로 세면 {n_wd:,}곳, 주말·공휴일로 세면 {n_we:,}곳이에요. "
+            f"주말엔 유령인데 30일 평균으로는 잡히지 않는 정류장이 <b>{hidden:,}곳</b>이에요. "
+            "그래서 아래에서는 평일과 주말을 나눠 유형을 만들었어요.")
+    labels0 = ["평일만 보면", "30일 평균으로 보면", "주말·공휴일만 보면"]
+    vals0 = [n_wd, n_all30, n_we]
+    fig0 = go.Figure(go.Bar(
+        x=labels0, y=vals0, marker=dict(color=["#9aa4b2", BLUE, AQUA], line=dict(width=0)),
+        text=[f"{v:,}곳" for v in vals0], textposition="outside", textfont=dict(size=14, color=INK), cliponaxis=False,
+        hovertemplate="%{x}<br>유령 정류장 %{y:,}곳<extra></extra>"))
+    fig0.update_layout(height=340, showlegend=False, bargap=0.45, margin=dict(l=0, r=10, t=30, b=0),
+                       yaxis=dict(title=f"유령 정류장 수 (하루 {ghost_max}명 이하, 곳)", range=[0, max(vals0 + [1]) * 1.2]),
+                       xaxis=dict(title=None))
+    st.plotly_chart(fig0, width="stretch", config=CHART_CFG)
+    st.markdown('<p class="foot">평일 19일, 주말·공휴일 11일(10/3, 10/5 대체공휴일, 10/9 포함), 30일 평균은 둘을 합친 값이에요. '
+                '10/27은 원본에 자료가 없어요.</p>', unsafe_allow_html=True)
+
     typed = d[d["유형"].notna()]
     cnt = typed["유형"].value_counts().reindex(TYPE_ORDER, fill_value=0)
     biggest = cnt.idxmax() if cnt.sum() else TYPE_ORDER[0]
