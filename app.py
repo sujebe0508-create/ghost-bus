@@ -807,6 +807,37 @@ with tab3:
                        yaxis=dict(title="유령 정류장 수 (곳)", range=[0, max(1, binned.max()) * 1.2]), bargap=0.25)
     st.plotly_chart(fig4, width="stretch", config=CHART_CFG)
 
+    # ---- 목록: 막대에 어떤 정류장이 들어 있나 ----
+    with st.container(key="chart_bar_walklist"):
+        bar_title("막대 속 정류장 목록")
+        wl1, wl2 = st.columns([1.6, 2.4])
+        groups = [f"정리 검토 후보 전체 ({walk_max}분 이내)", f"지켜야 할 유령 전체 ({walk_max}분 넘음)"] + labels
+        pick_grp = wl1.selectbox("어떤 정류장을 볼까?", groups, index=1,
+                                 help="위 막대 하나(걷는 시간 구간)를 고르거나, 정리 검토 후보 / 지켜야 할 유령 전체를 고를 수 있어요.")
+        find = wl2.text_input("정류장 이름으로 찾기", placeholder="예: 마곡, 평창")
+    gl = ghosts.dropna(subset=["걷는시간_분"]).copy()
+    gl["구간"] = pd.cut(gl["걷는시간_분"], edges, labels=labels, include_lowest=True).astype(str)
+    if pick_grp == groups[0]:
+        gl = gl[gl["걷는시간_분"] <= walk_max]
+    elif pick_grp == groups[1]:
+        gl = gl[gl["걷는시간_분"] > walk_max]
+    else:
+        gl = gl[gl["구간"] == pick_grp]
+    if find.strip():
+        gl = gl[gl["정류소명"].str.contains(find.strip(), regex=False, na=False)]
+    # 가장 가까운 대안 정류장 이름: 같은 노선의 앞뒤 정류장 중 더 가까운 쪽
+    nbr = load_neighbors()
+    nb_long = pd.concat([nbr[["NODE_ID", "노선명", "앞_이름", "앞_거리"]].set_axis(["NODE_ID", "노선", "이름", "거리"], axis=1),
+                         nbr[["NODE_ID", "노선명", "뒤_이름", "뒤_거리"]].set_axis(["NODE_ID", "노선", "이름", "거리"], axis=1)]).dropna()
+    nb_best = nb_long.sort_values("거리").drop_duplicates("NODE_ID")
+    nb_best["대안"] = nb_best["이름"] + " (" + nb_best["노선"].str.strip() + ")"
+    gl = gl.merge(nb_best[["NODE_ID", "대안"]], on="NODE_ID", how="left").sort_values("걷는시간_분", ascending=pick_grp != groups[1])
+    st.markdown(f'<p class="foot">{pick_grp} · {len(gl):,}곳. 머리글을 누르면 정렬이 바뀌어요.</p>', unsafe_allow_html=True)
+    st.dataframe(gl[["정류소명", "ARS_ID", "구", "승하차", "걷는시간_분", "대안", "노선종류"]].rename(columns={
+        "정류소명": "정류장", "ARS_ID": "정류장 번호", "승하차": f"하루 승하차 ({basis})",
+        "걷는시간_분": "대안까지 걷는 시간(분)", "대안": "가장 가까운 대안 정류장 (노선)", "노선종류": "서는 버스"}).round(1),
+        hide_index=True, width="stretch", height=320)
+
     # ---- 확인: 유령 정류장은 정말 더 붙어 있나 ----
     others = d[~d["유령"]]
     if len(ghosts) and len(others):
