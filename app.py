@@ -449,7 +449,13 @@ with tab1:
     corr = rel["전체"].corr(rel["유령"]) if len(rel) > 2 else float("nan")
     strength = "뚜렷한 편" if corr >= 0.7 else ("어느 정도 있지만 흩어진 편" if corr >= 0.4 else "약한 편")
     odd = rel[rel["유독"]].sort_values("벗어남", ascending=False)
-    section("02-2", "정류장이 많다고 유령도 많은 건 아니다",
+    odd_names = "·".join(odd["구"].head(3))
+    if corr >= 0.4:
+        title22 = (f"정류장이 많은 구가 유령도 많은 편이지만, {odd_names}는 그보다 더 많다" if len(odd)
+                   else "정류장이 많은 구일수록 유령도 많은 편이다")
+    else:
+        title22 = "정류장 수와 유령 수는 뚜렷한 관계가 없다"
+    section("02-2", title22,
             "점 하나가 자치구 하나예요. 가로는 구의 전체 정류장 수, 세로는 유령 정류장 수, 점선은 둘의 관계를 나타낸 추세선이에요. "
             "점들이 추세선을 따라 오른쪽 위로 모이면 정류장이 많은 구일수록 유령도 많다는 뜻이고, 흩어져 있으면 뚜렷한 관계가 없다는 뜻이에요. "
             f"지금 상관계수는 {corr:.2f}로 관계가 {strength}예요. "
@@ -655,8 +661,8 @@ with tab2:
     hm_src = base[base["유형"].notna() & (base["구"] != "서울 밖")]
     hm = pd.crosstab(hm_src["구"], hm_src["유형"]).reindex(columns=TYPE_ORDER, fill_value=0)
     hm = hm.loc[hm.sum(axis=1).sort_values().index]
-    section("03-5", "구마다 어떤 유령이 많을까",
-            "칸이 진할수록 정류장이 많아요. 늘 비는 정류장이 몰린 구와, 주말에만 비는 정류장이 몰린 구가 달라요.")
+    section("03-5", "유형별 정류장 목록",
+            "유형을 고르면 그 유형에 속한 정류장을 볼 수 있어요. 구마다 유형이 어떻게 나뉘는지는 아래 펼치기 칸의 히트맵으로 볼 수 있어요.")
     hm_y = [f"▶ {g}" if g == pick_gu else g for g in hm.index]
     figh = go.Figure(go.Heatmap(
         z=hm.values, x=[c.replace(", ", ",<br>") for c in hm.columns], y=hm_y,
@@ -665,7 +671,8 @@ with tab2:
         colorbar=dict(title="정류장 수", thickness=12), hovertemplate="<b>%{y}</b> · %{x}<br>%{z}곳<extra></extra>"))
     figh.update_layout(height=max(500, 28 * len(hm) + 90), margin=dict(l=0, r=10, t=70, b=0),
                        xaxis=dict(side="top", showgrid=False), yaxis=dict(showgrid=False))
-    st.plotly_chart(figh, width="stretch", config=CHART_CFG)
+    with st.expander("구 × 유형 히트맵 보기 (눌러서 펼치기): 칸이 진할수록 정류장이 많아요"):
+        st.plotly_chart(figh, width="stretch", config=CHART_CFG)
 
     with st.container(key="chart_bar_type"):
         bar_title("아래 목록에만 걸리는 조건")
