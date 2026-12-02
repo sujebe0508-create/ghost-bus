@@ -178,10 +178,12 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 @media (max-width: 900px) {.bis2 .grid {grid-template-columns:1fr;}}
 
 /* 그래프 제목 = 정류장 안내판 */
-.sec {display:flex; align-items:center; gap:12px; margin:22px 0 4px 0;}
+.sec {display:flex; align-items:center; gap:12px; margin:56px 0 6px 0; padding-top:30px; border-top:2px dashed #dfe6f1;}
+/* 탭 맨 앞 제목에는 구분선과 큰 여백을 넣지 않는다 */
+[data-testid="stTabs"] [role="tabpanel"] > div > div:first-child .sec, [data-testid="stTabs"] [role="tabpanel"] .stElementContainer:first-child .sec {margin-top:14px; padding-top:0; border-top:none;}
 .sec .no {background:#1d3f7a; color:#ffc93c; font-weight:800; border-radius:8px; padding:4px 11px; font-family:"DejaVu Sans Mono", Menlo, monospace; font-size:0.95rem; white-space:nowrap;}
 .sec .tt {font-size:1.3rem; font-weight:800; color:#1f2733; line-height:1.35;}
-.sec-sub {color:#5b6573; margin:2px 0 10px 0; font-size:0.95rem;}
+.sec-sub {color:#5b6573; margin:2px 0 16px 0; font-size:0.95rem; line-height:1.65;}
 
 /* 안내 방송 카드, 예시 카드 */
 .announce {display:flex; gap:14px; align-items:flex-start; background:#fff8e1; border:2px solid #ffc93c; border-radius:12px; padding:14px 16px; margin:10px 0;}
@@ -195,6 +197,16 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 .card .n small {font-size:0.85rem; color:#5b6573; margin-left:2px;}
 .card .e {color:#5b6573; font-size:0.83rem; line-height:1.45; margin-top:2px;}
 @media (max-width: 900px) {.cards {grid-template-columns:repeat(2, 1fr);}}
+.pipe-h {font-weight:800; font-size:1rem; margin:18px 0 10px 0;}
+.pipe {display:flex; align-items:stretch; gap:8px; margin-bottom:10px;}
+.pipe .st {flex:1; background:#f4f7fc; border:1px solid #dfe6f1; border-radius:12px; padding:12px 14px;}
+.pipe .st.hi {background:#1d3f7a; border-color:#1d3f7a;}
+.pipe .k {font-size:0.8rem; font-weight:800; color:#5b6573;}
+.pipe .v {font-size:1.5rem; font-weight:900; color:#1d3f7a; margin:4px 0 2px 0;}
+.pipe .v small {font-size:0.8rem; margin-left:2px;}
+.pipe .d {font-size:0.78rem; color:#5b6573; line-height:1.45;}
+.pipe .hi .k, .pipe .hi .d {color:#c9d6ee;} .pipe .hi .v {color:#ffc93c;}
+.pipe .ar {align-self:center; color:#9aa4b2; font-weight:900;}
 .foot {color:#8a93a0; font-size:0.8rem; margin-top:-4px;}
 </style>
 """, unsafe_allow_html=True)
@@ -794,14 +806,30 @@ with tab4:
 - 서울 열린데이터광장 **서울시 버스노선별 정류장별 승하차 인원 정보** (OA-12912), 2026년 10월. 10월 27일 자료가 없어 30일(평일 19일, 주말·공휴일 11일)
 - 서울 열린데이터광장 **서울시 버스 노선 정보 조회** (OA-1095)의 노선별 정류소 정보 파일(2026.11.02 기준): 노선별 정류장 순서와 좌표
 - 서울 자치구 경계: 통계청 2013 경계(github.com/southkorea/seoul-maps)
-
-**만든 순서**
+""")
+    n_base, n_base_g = len(base), int(base["유령"].sum())
+    st.markdown(f"""<div class="pipe-h">만든 순서</div>
+<div class="pipe">
+ <div class="st"><div class="k">원본 승하차 자료</div><div class="v">1,233,359<small>줄</small></div><div class="d">노선 × 정류장 × 날짜(30일)</div></div>
+ <div class="ar">→</div>
+ <div class="st"><div class="k">정류장으로 합치기</div><div class="v">12,529<small>곳</small></div><div class="d">여러 노선을 정류장 하나로</div></div>
+ <div class="ar">→</div>
+ <div class="st"><div class="k">위치·노선 짝 맞추기</div><div class="v">12,399<small>곳</small></div><div class="d">'(가상)' 경로점 빼기</div></div>
+ <div class="ar">→</div>
+ <div class="st"><div class="k">기본 제외 후</div><div class="v">{n_base:,}<small>곳</small></div><div class="d">기점·종점, 회차지, 임시, 서울 밖{", 마을버스" if village == "빼고 보기" else ""} 빼기</div></div>
+ <div class="ar">→</div>
+ <div class="st hi"><div class="k">유령 정류장</div><div class="v">{n_base_g:,}<small>곳</small></div><div class="d">{basis} 기준 하루 {ghost_max}명 이하 · 서울 전체</div></div>
+</div>""", unsafe_allow_html=True)
+    with st.expander("단계별 자세한 설명 (눌러서 펼치기)"):
+        st.markdown("""
 1. 한 정류장에 여러 노선이 서서, 날짜와 정류장(표준버스정류장ID = NODE_ID)으로 승하차를 합쳤다. 승하차 줄의 99.6%가 노선 정보와 짝을 찾았다.
 2. 아무도 안 탄 날은 기록이 없어서 0으로 채운 뒤 하루 평균을 냈다.
 3. 버스가 지나가기만 하는 '(가상)' 경로점 112개를 뺐다. 빼지 않으면 유령 1~10위가 모두 '마포대교(가상)' 같은 점이었다.
 4. 노선마다 정류장 순서대로 앞뒤 정류장까지 직선거리를 구하고, 노선이 여러 개면 가장 짧은 값을 썼다. 이 거리를 분당 80m로 나눠 걷는 시간으로 바꿨다.
 5. 기점·종점, 회차지·차고지, 임시 정류장, 서울 밖 구간은 기본으로 뺐다(아래에서 바꿀 수 있음).
-
+6. 노선 이름이 구 이름 + 숫자(종로13, 강서05)로 시작하면 마을버스로 보고, 정류장을 '마을버스만 / 둘 다 / 일반 버스만'으로 나눴다. 위쪽 조건의 '마을버스 정류장'과 03-4 그래프가 이 구분을 쓴다.
+""")
+    st.markdown("""
 **한계**
 - 내릴 때 카드를 찍지 않는 사람이 있어 하차는 실제보다 적게 잡힐 수 있다.
 - 거리는 직선거리라 실제로 걷는 길은 더 길 수 있다.
