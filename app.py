@@ -576,22 +576,6 @@ with tab3:
     section("04", f"유령 정류장 {len(walk):,}곳 중 {in_near:,}곳은 걸어서 {walk_max}분 안에 같은 버스를 탈 수 있다",
             f"정류장이 없어지면 같은 노선의 앞 또는 뒤 정류장까지 걸어가야 해요. 그 거리를 분당 {WALK_M_PER_MIN}m로 걸었을 때의 시간이에요. "
             f"파랑은 {walk_max}분 이내(정리 검토 후보), 주황은 {walk_max}분 넘게 걸리는 곳(지켜야 할 유령)이에요.")
-    with st.container(key="chart_bar_walk"):
-        bar_title("이 그래프에만 걸리는 조건")
-        w1, _ = st.columns([1.3, 2.7])
-        show_names = w1.toggle("막대 위에 정류장 수 보기", True)
-    bar_colors = [BLUE if u <= walk_max else ORANGE for u in upper]
-    fig4 = go.Figure(go.Bar(
-        x=labels, y=binned.values, marker=dict(color=bar_colors, line=dict(color="white", width=2)),
-        text=[f"{v:,}곳" for v in binned.values] if show_names else None, textposition="outside", cliponaxis=False,
-        hovertemplate="%{x}<br>%{y}곳<extra></extra>"))
-    fig4.add_trace(go.Bar(x=[None], y=[None], marker_color=BLUE, name=f"정리 검토 후보 ({walk_max}분 이내)"))
-    fig4.add_trace(go.Bar(x=[None], y=[None], marker_color=ORANGE, name=f"지켜야 할 유령 ({walk_max}분 넘음)"))
-    fig4.data[0].showlegend = False
-    fig4.update_layout(height=400, xaxis=dict(title="대안 정류장까지 걷는 시간", type="category"),
-                       yaxis=dict(title="유령 정류장 수 (곳)", range=[0, max(1, binned.max()) * 1.2]), bargap=0.25)
-    st.plotly_chart(fig4, width="stretch", config=CHART_CFG)
-
     # ---- 펼치기: 유령 정류장 하나를 골라 안내판 + 노선 선 그림으로 보기 ----
     with st.expander("🚏 정류장 하나를 골라 보기: 이 정류장이 없어지면 어디까지 걸어야 할까? (눌러서 펼치기)"):
         ROUTES = load_routes()
@@ -677,6 +661,22 @@ with tab3:
 </svg>"""
                 st.markdown(f'<div class="routeline">{svg}<p class="cap">이 정류장이 없어지면 같은 {main_rt}번 버스를 타러 '
                             f'굵게 표시한 쪽 정류장까지 걸어가면 돼요. 거리는 직선거리예요.</p></div>', unsafe_allow_html=True)
+
+    with st.container(key="chart_bar_walk"):
+        bar_title("이 그래프에만 걸리는 조건")
+        w1, _ = st.columns([1.3, 2.7])
+        show_names = w1.toggle("막대 위에 정류장 수 보기", True)
+    bar_colors = [BLUE if u <= walk_max else ORANGE for u in upper]
+    fig4 = go.Figure(go.Bar(
+        x=labels, y=binned.values, marker=dict(color=bar_colors, line=dict(color="white", width=2)),
+        text=[f"{v:,}곳" for v in binned.values] if show_names else None, textposition="outside", cliponaxis=False,
+        hovertemplate="%{x}<br>%{y}곳<extra></extra>"))
+    fig4.add_trace(go.Bar(x=[None], y=[None], marker_color=BLUE, name=f"정리 검토 후보 ({walk_max}분 이내)"))
+    fig4.add_trace(go.Bar(x=[None], y=[None], marker_color=ORANGE, name=f"지켜야 할 유령 ({walk_max}분 넘음)"))
+    fig4.data[0].showlegend = False
+    fig4.update_layout(height=400, xaxis=dict(title="대안 정류장까지 걷는 시간", type="category"),
+                       yaxis=dict(title="유령 정류장 수 (곳)", range=[0, max(1, binned.max()) * 1.2]), bargap=0.25)
+    st.plotly_chart(fig4, width="stretch", config=CHART_CFG)
 
     # ---- 확인: 유령 정류장은 정말 더 붙어 있나 ----
     others = d[~d["유령"]]
