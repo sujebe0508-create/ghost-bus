@@ -18,7 +18,10 @@ st.set_page_config(page_title="서울의 유령 버스 정류장", page_icon="�
 
 # ---------------- 색과 차트 기본값 ----------------
 NAVY, YELLOW, INK, MUTED, GRID = "#1d3f7a", "#ffc93c", "#1f2733", "#5b6573", "#e7e7e7"
-BLUE, ORANGE, AQUA, AMBER, GRAY = "#257de0", "#f47230", "#00b894", "#f2a600", "#c9ced6"
+# 색은 파랑 계열 하나 + 강조색(주황) 하나로 통일한다.
+#   BLUE  = 기본 데이터(유령, 정리 검토 후보)     ORANGE = 눈여겨볼 것(지켜야 할 유령, 튀는 구)
+#   AQUA  = 연한 파랑(주말에만 빔)                AMBER  = 회청색(평일에만 빔)
+BLUE, ORANGE, AQUA, AMBER, GRAY = "#3767B0", "#E2972A", "#86ACE0", "#56657A", "#c9ced6"
 
 # 유형 4개: 색은 늘 이 순서로 고정(필터가 바뀌어도 같은 유형은 같은 색)
 TYPE_ORDER = ["늘 비고, 가까이 대안 있음", "늘 비고, 대안이 멂", "주말에만 빔", "평일에만 빔"]
@@ -109,7 +112,7 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 .hero .tag {display:inline-flex; gap:8px; align-items:center; font-size:0.82rem; font-weight:800; color:#1d3f7a; letter-spacing:0.03em;}
 .hero .tag i {width:10px; height:10px; border-radius:50%; background:#ffc93c; display:inline-block;}
 .hero h1 {font-size:2.7rem; line-height:1.15; margin:10px 0 8px 0; padding:0; font-weight:900; color:#1d3f7a !important; letter-spacing:-0.02em;}
-.hero h1 em {font-style:normal; color:#257de0;}
+.hero h1 em {font-style:normal; color:#3767B0;}
 .hero .sub {margin:0; font-size:1rem; color:#5b6573; line-height:1.65;}
 .hero .sub b {color:#1f2733;}
 .hero .board {flex:1; background:#fff; border:1px solid #dfe6f1; border-radius:14px; padding:16px 20px; display:flex; flex-direction:column; gap:9px; justify-content:center;}
@@ -118,7 +121,7 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 .hero .board .row b {color:#1f2733;}
 .hero .board .chip {min-width:62px; text-align:center; border-radius:7px; padding:4px 8px; font-weight:900; color:#fff; font-size:0.95rem;}
 .hero .board .next {margin-top:4px; border-top:2px dashed #dfe6f1; padding-top:8px; font-size:0.86rem; color:#5b6573;}
-.hero .board .next b {color:#f47230;}
+.hero .board .next b {color:#C77C12;}
 .hero svg.line {display:block; width:100%; height:auto; margin-top:14px;}
 
 /* 버스 도착 안내 전광판 */
@@ -148,9 +151,9 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 
 /* 탭 = 노선도 */
 [role="tablist"] {gap:0 !important; position:relative; padding-top:26px !important; border-bottom:none !important; margin-top:8px;}
-[role="tablist"]::before {content:""; position:absolute; top:33px; left:12.5%; right:12.5%; height:6px; background:#3b6fc4; border-radius:3px; z-index:0;}
+[role="tablist"]::before {content:""; position:absolute; top:33px; left:12.5%; right:12.5%; height:6px; background:#3767B0; border-radius:3px; z-index:0;}
 [role="tab"] {flex:1 1 0 !important; position:relative; padding-top:28px !important; background:transparent !important; justify-content:center; text-align:center; z-index:1;}
-[role="tab"]::before {content:""; position:absolute; top:0; left:50%; transform:translateX(-50%); width:20px; height:20px; border-radius:50%; background:#fff; border:4px solid #3b6fc4; box-sizing:border-box;}
+[role="tab"]::before {content:""; position:absolute; top:0; left:50%; transform:translateX(-50%); width:20px; height:20px; border-radius:50%; background:#fff; border:4px solid #3767B0; box-sizing:border-box;}
 [role="tab"][aria-selected="true"]::before {background:#ffc93c; border-color:#1d3f7a; width:28px; height:28px; top:-4px; box-shadow:0 0 0 5px #fff0c4;}
 [role="tab"] p {font-size:1rem !important; font-weight:600; color:#5b6573;}
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {display:none !important;}
@@ -297,7 +300,7 @@ def bus_keyframes(stops, start=-90, end=1190, speed=115, pause=0.8):
 
 
 BUS_KF, BUS_SEC = bus_keyframes(stops_x)
-circles = "".join(f'<circle cx="{x}" cy="40" r="10" fill="#fff" stroke="#257de0" stroke-width="4"/>' for x in stops_x)
+circles = "".join(f'<circle cx="{x}" cy="40" r="10" fill="#fff" stroke="#3767B0" stroke-width="4"/>' for x in stops_x)
 hero_slot.markdown(f"""
 <div class="hero"><div class="top">
  <div class="txt">
@@ -308,14 +311,14 @@ hero_slot.markdown(f"""
  </div>
  <div class="board">
   <div class="rh">유령 정류장에 서는 버스 · {where} · 하루 {ghost_max}명 이하</div>
-  <div class="row"><span class="chip" style="background:#5bb025">마을</span><span>유령 <b>{hv:,}곳</b> · 마을버스만 서는 정류장</span></div>
-  <div class="row"><span class="chip" style="background:#3b6fc4">일반</span><span>유령 <b>{hb:,}곳</b> · 일반 버스만 서는 정류장</span></div>
+  <div class="row"><span class="chip" style="background:#3767B0">마을</span><span>유령 <b>{hv:,}곳</b> · 마을버스만 서는 정류장</span></div>
+  <div class="row"><span class="chip" style="background:#56657A">일반</span><span>유령 <b>{hb:,}곳</b> · 일반 버스만 서는 정류장</span></div>
   <div class="row"><span class="chip" style="background:#9aa4b2">함께</span><span>유령 <b>{hg:,}곳</b> · 둘 다 서는 정류장</span></div>
   <div class="next">다음 승객 … <b>도착 예정 없음</b></div>
  </div>
 </div>
 <svg class="line" viewBox="0 0 1176 92" role="img" aria-label="{where} 정류장 {n_all:,}곳 중 {n_ghost:,}곳은 하루 {ghost_max}명도 안 타요">
- <line x1="10" y1="40" x2="1166" y2="40" stroke="#257de0" stroke-width="8" stroke-linecap="round"/>
+ <line x1="10" y1="40" x2="1166" y2="40" stroke="#3767B0" stroke-width="8" stroke-linecap="round"/>
  {circles}
  <circle cx="630" cy="40" r="19" fill="#f4f7fc" stroke="#9aa4b2" stroke-width="3" stroke-dasharray="5 4"/>
  <g class="ghost"><path d="M621 46 q0 -16 9 -16 q9 0 9 16 v10 l-3 -3 l-3 3 l-3 -3 l-3 3 l-3 -3 l-3 3 z" fill="#fff" stroke="#1d3f7a" stroke-width="1.6"/>
@@ -489,10 +492,15 @@ with tab1:
     fig_r.add_trace(go.Scatter(
         x=rel["전체"], y=rel["유령"], mode="markers+text", name="자치구",
         text=rel["구"], textposition=[positions[g_] for g_ in rel["구"]], textfont=dict(size=12, color=INK),
-        marker=dict(size=sizes, color=[NAVY if g_ == pick_gu else "#9aa4b2" for g_ in rel["구"]],
+        marker=dict(size=sizes, color=[NAVY if g_ == pick_gu else (ORANGE if u else "#9aa4b2")
+                                       for g_, u in zip(rel["구"], rel["유독"])],
                     line=dict(color="white", width=2)),
+        showlegend=False,
         customdata=rel[["추세"]].values,
         hovertemplate="<b>%{text}</b><br>전체 %{x}곳 · 유령 %{y}곳<br>추세선대로라면 %{customdata[0]:.1f}곳<extra></extra>"))
+    for nm, colr in ((f"추세선보다 유독 많은 구 ({len(odd)}곳)", ORANGE), ("다른 구", "#9aa4b2")):
+        fig_r.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name=nm,
+                                   marker=dict(size=12, color=colr, line=dict(color="white", width=2))))
     fig_r.update_layout(height=520, margin=dict(l=0, r=10, t=40, b=0),
                         xaxis=dict(title="구의 전체 버스 정류장 수 (곳)", range=[xmin_r, xmax_r]),
                         yaxis=dict(title="구의 유령 정류장 수 (곳)", range=[-3, ymax_r]),
