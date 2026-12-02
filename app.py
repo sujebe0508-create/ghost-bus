@@ -497,75 +497,12 @@ with tab1:
 
 # ======================= 탭 2: 왜 비었을까 =======================
 with tab2:
-    # ---- 그래프 03-0: 어느 날 기준으로 세느냐에 따라 유령 수가 달라진다 ----
-    wd_tot = d["평일승하차"] <= ghost_max
-    we_tot = d["주말승하차"] <= ghost_max
-    all_tot = (d["전체_승차"] + d["전체_하차"]) <= ghost_max
-    n_wd, n_all30, n_we = int(wd_tot.sum()), int(all_tot.sum()), int(we_tot.sum())
-    hidden = int((we_tot & ~all_tot).sum())
-    section("03-0", "평균만 보면 놓치는 정류장이 있다",
-            f"같은 기준(하루 {ghost_max}명 이하)인데 어느 날로 세느냐에 따라 유령 정류장 수가 달라요. "
-            f"평일로 세면 {n_wd:,}곳, 주말·공휴일로 세면 {n_we:,}곳이에요. "
-            f"주말엔 유령인데 30일 평균으로는 잡히지 않는 정류장이 <b>{hidden:,}곳</b>이에요. "
-            "그래서 아래에서는 평일과 주말을 나눠 유형을 만들었어요.")
-    labels0 = ["평일만 보면", "30일 평균으로 보면", "주말·공휴일만 보면"]
-    vals0 = [n_wd, n_all30, n_we]
-    fig0 = go.Figure(go.Bar(
-        x=labels0, y=vals0, marker=dict(color=["#9aa4b2", BLUE, AQUA], line=dict(width=0)),
-        text=[f"{v:,}곳" for v in vals0], textposition="outside", textfont=dict(size=14, color=INK), cliponaxis=False,
-        hovertemplate="%{x}<br>유령 정류장 %{y:,}곳<extra></extra>"))
-    fig0.update_layout(height=340, showlegend=False, bargap=0.45, margin=dict(l=0, r=10, t=30, b=0),
-                       yaxis=dict(title=f"유령 정류장 수 (하루 {ghost_max}명 이하, 곳)", range=[0, max(vals0 + [1]) * 1.2]),
-                       xaxis=dict(title=None))
-    st.plotly_chart(fig0, width="stretch", config=CHART_CFG)
-    st.markdown('<p class="foot">평일 19일, 주말·공휴일 11일(10/3, 10/5 대체공휴일, 10/9 포함), 30일 평균은 둘을 합친 값이에요. '
-                '10/27은 원본에 자료가 없어요.</p>', unsafe_allow_html=True)
-
     typed = d[d["유형"].notna()]
-    cnt = typed["유형"].value_counts().reindex(TYPE_ORDER, fill_value=0)
-    biggest = cnt.idxmax() if cnt.sum() else TYPE_ORDER[0]
-    section("03", "유령 정류장이라고 다 같은 유령은 아니다",
-            f"평일과 주말을 따로 보면 이유가 보여요. 평일 또는 주말 하루 {ghost_max}명 이하인 정류장 {int(cnt.sum()):,}곳 중 "
-            f"가장 많은 유형은 <b>{biggest}</b>({cnt[biggest]:,}곳)이에요.")
 
-    def example(t):
-        x = typed[typed["유형"] == t]
-        if x.empty:
-            return "해당 정류장 없음"
-        if t == TYPE_ORDER[2]:
-            r = x.loc[x["평일승하차"].idxmax()]
-            return f"예: {r.정류소명}({r.구})<br>평일 {r.평일승하차:.0f}명 · 주말 {r.주말승하차:.0f}명"
-        if t == TYPE_ORDER[3]:
-            r = x.loc[x["주말승하차"].idxmax()]
-            return f"예: {r.정류소명}({r.구})<br>평일 {r.평일승하차:.0f}명 · 주말 {r.주말승하차:.0f}명"
-        if t == TYPE_ORDER[0]:
-            r = x.loc[x["앞뒤최소거리_m"].idxmin()]
-            return f"예: {r.정류소명}({r.구})<br>{r.앞뒤최소거리_m:.0f}m 옆에 같은 노선 정류장"
-        r = x.loc[x["앞뒤최소거리_m"].idxmax()]
-        return f"예: {r.정류소명}({r.구})<br>대안까지 걸어서 {r.걷는시간_분:.0f}분"
-
-    DESC = {TYPE_ORDER[0]: "평일·주말 모두 비고, 걸어서 몇 분 안에 같은 노선 정류장이 있어요.",
-            TYPE_ORDER[1]: "평일·주말 모두 비지만, 없어지면 한참 걸어야 해요.",
-            TYPE_ORDER[2]: "평일엔 사람이 있어요. 회사·학교 앞처럼 쓰임새가 분명한 곳이에요.",
-            TYPE_ORDER[3]: "주말엔 사람이 있어요. 공원·산·경기장 입구 같은 곳이에요."}
-    cards = "".join(f'<div class="card" style="--c:{TYPE_COLOR[t]}"><div class="t">{t}</div>'
-                    f'<div class="n">{cnt[t]:,}<small>곳</small></div><div class="e">{DESC[t]}</div>'
-                    f'<div class="e" style="margin-top:6px;color:#1f2733">{example(t)}</div></div>' for t in TYPE_ORDER)
-    st.markdown(f'<div class="cards">{cards}</div>', unsafe_allow_html=True)
-
-    fig3 = go.Figure(go.Bar(
-        x=cnt.values, y=cnt.index, orientation="h",
-        marker=dict(color=[TYPE_COLOR[t] for t in cnt.index], line=dict(color="white", width=2)),
-        text=[f"  {v:,}곳" for v in cnt.values], textposition="outside", textfont=dict(color=INK, size=13), cliponaxis=False,
-        hovertemplate="<b>%{y}</b><br>%{x}곳<extra></extra>"))
-    fig3.update_layout(height=260, yaxis=dict(autorange="reversed", title=None),
-                       xaxis=dict(title="정류장 수 (곳)", range=[0, max(1, cnt.max()) * 1.18]), showlegend=False)
-    st.plotly_chart(fig3, width="stretch", config=CHART_CFG)
-
-    # ---- 그래프 03-2: 정류장 하나의 10월 날짜별 이용객 (line) ----
-    section("03-2", "날짜별로 보면 이유가 보인다",
+    # ---- 그래프 03-1: 정류장 하나의 10월 날짜별 이용객 (line) ----
+    section("03-1", "날짜별로 보면 이유가 보인다",
             "정류장 하나를 골라 10월 한 달 하루 이용객을 선으로 그렸어요. 회색 띠는 주말과 연휴예요. "
-            "'주말에만 빔' 정류장은 회색 띠마다 뚝 떨어지고, '평일에만 빔' 정류장은 반대로 올라가요.")
+            "회사·학교 앞 정류장은 평일엔 사람이 많다가 회색 띠마다 뚝 떨어져요. 늘 쓸모없는 게 아니라 특정 날에만 비는 거예요.")
     cand = typed[typed["NODE_ID"].isin(set(DAILY["NODE_ID"]))].copy()
     cand["표시"] = cand["정류소명"] + " (" + cand["구"] + " · " + cand["ARS_ID"] + ") · " + cand["유형"]
     cand = cand.sort_values(["유형", "평일승하차"], ascending=[True, False])
@@ -617,34 +554,69 @@ with tab2:
         st.markdown(f'<p class="foot">{row["정류소명"]}({row["구"]}): 평일 하루 평균 {row["평일승하차"]:.0f}명, '
                     f'주말·연휴 하루 평균 {row["주말승하차"]:.0f}명</p>', unsafe_allow_html=True)
 
-    # ---- 그래프 03-3: 구 × 유형 (heatmap) ----
-    hm_src = base[base["유형"].notna() & (base["구"] != "서울 밖")]
-    hm = pd.crosstab(hm_src["구"], hm_src["유형"]).reindex(columns=TYPE_ORDER, fill_value=0)
-    hm = hm.loc[hm.sum(axis=1).sort_values().index]
-    section("03-3", "구마다 어떤 유령이 많을까",
-            "칸이 진할수록 정류장이 많아요. 늘 비는 정류장이 몰린 구와, 주말에만 비는 정류장이 몰린 구가 달라요.")
-    hm_y = [f"▶ {g}" if g == pick_gu else g for g in hm.index]
-    figh = go.Figure(go.Heatmap(
-        z=hm.values, x=[c.replace(", ", ",<br>") for c in hm.columns], y=hm_y,
-        text=hm.astype(str).where(hm > 0, "").values, texttemplate="%{text}", textfont=dict(size=12),
-        colorscale=[[0, "#f4f7fc"], [0.15, "#cfe2fb"], [0.5, "#6fa8ec"], [1, NAVY]], xgap=3, ygap=3,
-        colorbar=dict(title="정류장 수", thickness=12), hovertemplate="<b>%{y}</b> · %{x}<br>%{z}곳<extra></extra>"))
-    figh.update_layout(height=max(500, 28 * len(hm) + 90), margin=dict(l=0, r=10, t=70, b=0),
-                       xaxis=dict(side="top", showgrid=False), yaxis=dict(showgrid=False))
-    st.plotly_chart(figh, width="stretch", config=CHART_CFG)
+    # ---- 그래프 03-2: 어느 날 기준으로 세느냐에 따라 유령 수가 달라진다 ----
+    wd_tot = d["평일승하차"] <= ghost_max
+    we_tot = d["주말승하차"] <= ghost_max
+    all_tot = (d["전체_승차"] + d["전체_하차"]) <= ghost_max
+    n_wd, n_all30, n_we = int(wd_tot.sum()), int(all_tot.sum()), int(we_tot.sum())
+    hidden = int((we_tot & ~all_tot).sum())
+    section("03-2", "이런 정류장은 얼마나 될까: 평일과 주말을 나눠 세면 달라진다",
+            f"같은 기준(하루 {ghost_max}명 이하)인데 어느 날로 세느냐에 따라 유령 정류장 수가 달라요. "
+            f"평일로 세면 {n_wd:,}곳, 주말·공휴일로 세면 {n_we:,}곳이에요. "
+            f"주말엔 유령인데 30일 평균으로는 잡히지 않는 정류장이 <b>{hidden:,}곳</b>이에요. "
+            "그래서 아래에서는 평일과 주말을 나눠 유형을 만들었어요.")
+    labels0 = ["평일만 보면", "30일 평균으로 보면", "주말·공휴일만 보면"]
+    vals0 = [n_wd, n_all30, n_we]
+    fig0 = go.Figure(go.Bar(
+        x=labels0, y=vals0, marker=dict(color=["#9aa4b2", BLUE, AQUA], line=dict(width=0)),
+        text=[f"{v:,}곳" for v in vals0], textposition="outside", textfont=dict(size=14, color=INK), cliponaxis=False,
+        hovertemplate="%{x}<br>유령 정류장 %{y:,}곳<extra></extra>"))
+    fig0.update_layout(height=340, showlegend=False, bargap=0.45, margin=dict(l=0, r=10, t=30, b=0),
+                       yaxis=dict(title=f"유령 정류장 수 (하루 {ghost_max}명 이하, 곳)", range=[0, max(vals0 + [1]) * 1.2]),
+                       xaxis=dict(title=None))
+    st.plotly_chart(fig0, width="stretch", config=CHART_CFG)
+    st.markdown('<p class="foot">평일 19일, 주말·공휴일 11일(10/3, 10/5 대체공휴일, 10/9 포함), 30일 평균은 둘을 합친 값이에요. '
+                '10/27은 원본에 자료가 없어요.</p>', unsafe_allow_html=True)
 
-    with st.container(key="chart_bar_type"):
-        bar_title("아래 목록에만 걸리는 조건")
-        t1, _ = st.columns([1.3, 2.7])
-        pick_type = t1.selectbox("어떤 유형의 정류장을 볼까?", TYPE_ORDER, index=2)
-    lst = typed[typed["유형"] == pick_type].copy()
-    sort_col = {TYPE_ORDER[0]: ("앞뒤최소거리_m", True), TYPE_ORDER[1]: ("앞뒤최소거리_m", False),
-                TYPE_ORDER[2]: ("평일승하차", False), TYPE_ORDER[3]: ("주말승하차", False)}[pick_type]
-    lst = lst.sort_values(sort_col[0], ascending=sort_col[1])
-    st.dataframe(lst[["정류소명", "구", "평일승하차", "주말승하차", "걷는시간_분", "노선수"]].rename(columns={
-        "정류소명": "정류장", "평일승하차": "평일 하루 승하차", "주말승하차": "주말 하루 승하차",
-        "걷는시간_분": "대안까지 걷는 시간(분)", "노선수": "노선 수"}).round(1),
-        hide_index=True, width="stretch", height=300)
+    cnt = typed["유형"].value_counts().reindex(TYPE_ORDER, fill_value=0)
+    biggest = cnt.idxmax() if cnt.sum() else TYPE_ORDER[0]
+    section("03-3", "유령 정류장이라고 다 같은 유령은 아니다",
+            f"평일과 주말을 따로 보면 이유가 보여요. 평일 또는 주말 하루 {ghost_max}명 이하인 정류장 {int(cnt.sum()):,}곳 중 "
+            f"가장 많은 유형은 <b>{biggest}</b>({cnt[biggest]:,}곳)이에요.")
+
+    def example(t):
+        x = typed[typed["유형"] == t]
+        if x.empty:
+            return "해당 정류장 없음"
+        if t == TYPE_ORDER[2]:
+            r = x.loc[x["평일승하차"].idxmax()]
+            return f"예: {r.정류소명}({r.구})<br>평일 {r.평일승하차:.0f}명 · 주말 {r.주말승하차:.0f}명"
+        if t == TYPE_ORDER[3]:
+            r = x.loc[x["주말승하차"].idxmax()]
+            return f"예: {r.정류소명}({r.구})<br>평일 {r.평일승하차:.0f}명 · 주말 {r.주말승하차:.0f}명"
+        if t == TYPE_ORDER[0]:
+            r = x.loc[x["앞뒤최소거리_m"].idxmin()]
+            return f"예: {r.정류소명}({r.구})<br>{r.앞뒤최소거리_m:.0f}m 옆에 같은 노선 정류장"
+        r = x.loc[x["앞뒤최소거리_m"].idxmax()]
+        return f"예: {r.정류소명}({r.구})<br>대안까지 걸어서 {r.걷는시간_분:.0f}분"
+
+    DESC = {TYPE_ORDER[0]: "평일·주말 모두 비고, 걸어서 몇 분 안에 같은 노선 정류장이 있어요.",
+            TYPE_ORDER[1]: "평일·주말 모두 비지만, 없어지면 한참 걸어야 해요.",
+            TYPE_ORDER[2]: "평일엔 사람이 있어요. 회사·학교 앞처럼 쓰임새가 분명한 곳이에요.",
+            TYPE_ORDER[3]: "주말엔 사람이 있어요. 공원·산·경기장 입구 같은 곳이에요."}
+    cards = "".join(f'<div class="card" style="--c:{TYPE_COLOR[t]}"><div class="t">{t}</div>'
+                    f'<div class="n">{cnt[t]:,}<small>곳</small></div><div class="e">{DESC[t]}</div>'
+                    f'<div class="e" style="margin-top:6px;color:#1f2733">{example(t)}</div></div>' for t in TYPE_ORDER)
+    st.markdown(f'<div class="cards">{cards}</div>', unsafe_allow_html=True)
+
+    fig3 = go.Figure(go.Bar(
+        x=cnt.values, y=cnt.index, orientation="h",
+        marker=dict(color=[TYPE_COLOR[t] for t in cnt.index], line=dict(color="white", width=2)),
+        text=[f"  {v:,}곳" for v in cnt.values], textposition="outside", textfont=dict(color=INK, size=13), cliponaxis=False,
+        hovertemplate="<b>%{y}</b><br>%{x}곳<extra></extra>"))
+    fig3.update_layout(height=260, yaxis=dict(autorange="reversed", title=None),
+                       xaxis=dict(title="정류장 수 (곳)", range=[0, max(1, cnt.max()) * 1.18]), showlegend=False)
+    st.plotly_chart(fig3, width="stretch", config=CHART_CFG)
 
     # ---- 그래프 03-4: 어떤 버스가 서는 정류장이 유령이 될까 ----
     vk = (d.groupby("노선종류").agg(전체=("유령", "size"), 유령=("유령", "sum"))
@@ -679,6 +651,35 @@ with tab2:
                 '마을버스도 교통카드로 타면 같은 승하차 자료에 잡혀요.</p>', unsafe_allow_html=True)
 
 # ======================= 탭 3: 없애도 될까 =======================
+    # ---- 그래프 03-5: 구 × 유형 (heatmap) ----
+    hm_src = base[base["유형"].notna() & (base["구"] != "서울 밖")]
+    hm = pd.crosstab(hm_src["구"], hm_src["유형"]).reindex(columns=TYPE_ORDER, fill_value=0)
+    hm = hm.loc[hm.sum(axis=1).sort_values().index]
+    section("03-5", "구마다 어떤 유령이 많을까",
+            "칸이 진할수록 정류장이 많아요. 늘 비는 정류장이 몰린 구와, 주말에만 비는 정류장이 몰린 구가 달라요.")
+    hm_y = [f"▶ {g}" if g == pick_gu else g for g in hm.index]
+    figh = go.Figure(go.Heatmap(
+        z=hm.values, x=[c.replace(", ", ",<br>") for c in hm.columns], y=hm_y,
+        text=hm.astype(str).where(hm > 0, "").values, texttemplate="%{text}", textfont=dict(size=12),
+        colorscale=[[0, "#f4f7fc"], [0.15, "#cfe2fb"], [0.5, "#6fa8ec"], [1, NAVY]], xgap=3, ygap=3,
+        colorbar=dict(title="정류장 수", thickness=12), hovertemplate="<b>%{y}</b> · %{x}<br>%{z}곳<extra></extra>"))
+    figh.update_layout(height=max(500, 28 * len(hm) + 90), margin=dict(l=0, r=10, t=70, b=0),
+                       xaxis=dict(side="top", showgrid=False), yaxis=dict(showgrid=False))
+    st.plotly_chart(figh, width="stretch", config=CHART_CFG)
+
+    with st.container(key="chart_bar_type"):
+        bar_title("아래 목록에만 걸리는 조건")
+        t1, _ = st.columns([1.3, 2.7])
+        pick_type = t1.selectbox("어떤 유형의 정류장을 볼까?", TYPE_ORDER, index=2)
+    lst = typed[typed["유형"] == pick_type].copy()
+    sort_col = {TYPE_ORDER[0]: ("앞뒤최소거리_m", True), TYPE_ORDER[1]: ("앞뒤최소거리_m", False),
+                TYPE_ORDER[2]: ("평일승하차", False), TYPE_ORDER[3]: ("주말승하차", False)}[pick_type]
+    lst = lst.sort_values(sort_col[0], ascending=sort_col[1])
+    st.dataframe(lst[["정류소명", "구", "평일승하차", "주말승하차", "걷는시간_분", "노선수"]].rename(columns={
+        "정류소명": "정류장", "평일승하차": "평일 하루 승하차", "주말승하차": "주말 하루 승하차",
+        "걷는시간_분": "대안까지 걷는 시간(분)", "노선수": "노선 수"}).round(1),
+        hide_index=True, width="stretch", height=300)
+
 with tab3:
     walk = ghosts["걷는시간_분"].dropna()
     edges = [0, 1, 2, 3, 4, 5, 6, 8, 10_000]
