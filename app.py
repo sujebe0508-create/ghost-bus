@@ -151,8 +151,12 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 [role="tablist"]::before {content:""; position:absolute; top:33px; left:12.5%; right:12.5%; height:6px; background:#3b6fc4; border-radius:3px; z-index:0;}
 [role="tab"] {flex:1 1 0 !important; position:relative; padding-top:28px !important; background:transparent !important; justify-content:center; text-align:center; z-index:1;}
 [role="tab"]::before {content:""; position:absolute; top:0; left:50%; transform:translateX(-50%); width:20px; height:20px; border-radius:50%; background:#fff; border:4px solid #3b6fc4; box-sizing:border-box;}
-[role="tab"][aria-selected="true"]::before {background:#ffc93c; border-color:#1d3f7a; width:28px; height:28px; top:-4px; box-shadow:0 0 0 5px rgba(255,201,60,0.35);}
+[role="tab"][aria-selected="true"]::before {background:#ffc93c; border-color:#1d3f7a; width:28px; height:28px; top:-4px; box-shadow:0 0 0 5px #fff0c4;}
 [role="tab"] p {font-size:1rem !important; font-weight:600; color:#5b6573;}
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {display:none !important;}
+[role="tab"] {padding-bottom:10px !important;}
+[data-testid="stTabs"] [role="tablist"] {border-bottom:none !important; margin-bottom:14px; overflow:visible !important;}
+[role="tab"] {height:auto !important; min-height:72px;}
 [role="tab"][aria-selected="true"] p {color:#1d3f7a !important; font-weight:800;}
 .react-aria-SelectionIndicator, div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] {display:none !important;}
 
@@ -367,14 +371,19 @@ with tab1:
         customdata=ghosts[["정류소명", "구", "승하차", "걷는시간_분"]].values,
         hovertemplate="<b>%{customdata[0]}</b> (%{customdata[1]})<br>하루 %{customdata[2]:.1f}명<br>"
                       "대안 정류장까지 걸어서 %{customdata[3]:.1f}분<extra></extra>"))
-    center = ({"lat": 37.562, "lon": 126.98} if pick_gu == "서울 전체" else {"lat": d["Y좌표"].mean(), "lon": d["X좌표"].mean()}) if n_all else {"lat": 37.562, "lon": 126.98}
+    center = ({"lat": 37.5625, "lon": 126.98} if pick_gu == "서울 전체" else {"lat": d["Y좌표"].mean(), "lon": d["X좌표"].mean()}) if n_all else {"lat": 37.562, "lon": 126.98}
     fig.update_layout(map=dict(style="white-bg", center=center, zoom=10 if pick_gu == "서울 전체" else 12,
                                layers=[{"source": GU, "type": "fill", "color": "#f3f5f9", "below": "traces"},
                                        {"source": GU, "type": "line", "color": "#9aa4b2", "line": {"width": 1}, "below": "traces"}]),
-                      height=600, margin=dict(l=0, r=0, t=0, b=0), legend=dict(y=0.99, x=0.01, bgcolor="rgba(255,255,255,0.85)"))
+                      height=680, margin=dict(l=0, r=0, t=0, b=0), legend=dict(y=0.99, x=0.01, bgcolor="rgba(255,255,255,0.85)"))
     # 확대는 자유롭게, 축소는 서울 전체가 보이는 크기까지만. 끌어도 서울 밖으로는 못 나간다.
-    fig.update_layout(map_bounds=dict(west=126.62, east=127.34, south=37.38, north=37.79))
-    st.plotly_chart(fig, width="stretch", config={**CHART_CFG, "scrollZoom": True})
+    # 움직일 수 있는 범위를 처음 화면 크기와 거의 같게 잡는다.
+    # 범위가 화면보다 크면 끌었을 때 서울이 한쪽으로 밀려 잘리고, 작으면 처음부터 강제로 확대되어 잘린다.
+    fig.update_layout(map_bounds=dict(west=126.50, east=127.46, south=37.355, north=37.77))
+    st.plotly_chart(fig, width="stretch", config={"scrollZoom": True, "displayModeBar": True, "displaylogo": False,
+                                                   "modeBarButtons": [["resetViewMap"]]})
+    st.markdown('<p class="foot">휠로 확대할 수 있어요. 위치가 틀어지면 지도 오른쪽 위의 집 모양 단추를 누르면 처음 화면으로 돌아가요.</p>',
+                unsafe_allow_html=True)
 
     # ---- 그래프 2: 구별 막대 ----
     gu = base.groupby("구").agg(전체=("유령", "size"), 유령=("유령", "sum")).drop("서울 밖", errors="ignore").reset_index()
