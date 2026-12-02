@@ -72,6 +72,25 @@ def load_routes():
 
 df = load()
 GU = load_gu()
+
+# 정류장에 서는 노선으로 나누기: 마을버스는 "종로13", "강서05"처럼 구 이름 + 숫자로 시작한다
+GU_PREFIX = ("종로", "중구", "용산", "성동", "광진", "동대문", "중랑", "성북", "강북", "도봉", "노원", "은평", "서대문",
+             "마포", "양천", "강서", "구로", "금천", "영등포", "동작", "관악", "서초", "강남", "송파", "강동")
+VILLAGE_ORDER = ["마을버스만 서는 정류장", "마을버스 + 일반 버스", "일반 버스만 서는 정류장"]
+
+
+def is_village(route):
+    return any(route.startswith(g) and route[len(g):len(g) + 1].isdigit() for g in GU_PREFIX)
+
+
+def route_kind(routes):
+    if not isinstance(routes, list) or not routes:
+        return "노선 정보 없음"
+    v = [is_village(r) for r in routes]
+    return VILLAGE_ORDER[0] if all(v) else (VILLAGE_ORDER[1] if any(v) else VILLAGE_ORDER[2])
+
+
+df["노선종류"] = df["NODE_ID"].map(load_routes()).map(route_kind)
 DAILY = load_daily()
 HOLIDAYS = {pd.Timestamp(v) for v in ["2026-10-03", "2026-10-05", "2026-10-09"]}
 
@@ -218,7 +237,7 @@ st.markdown(f"""
 GU_LIST = sorted(g for g in df["구"].unique() if g != "서울 밖")
 with st.container(key="global_bar"):
     bar_title("모든 그래프에 같이 걸리는 조건")
-    g1, g2, g3, g4 = st.columns([1, 1.2, 1.2, 1.2])
+    g1, g2, g3, g4, g5 = st.columns([1, 1.2, 1.2, 1.1, 1.1])
     basis = g1.selectbox("어느 날 기준?", ["전체", "평일", "주말"],
                          help="주말에는 10월 공휴일(10/3, 10/5 대체공휴일, 10/9)도 들어 있어요.")
     ghost_max = g2.selectbox("유령 기준 (하루 승하차)", [5, 10, 20, 30, 50, 100], index=2,
@@ -226,11 +245,16 @@ with st.container(key="global_bar"):
     walk_max = g3.selectbox("대안이 가깝다 (걸어서)", [2, 3, 4, 5, 6], index=2,
                             format_func=lambda v: f"{v}분 이내 (약 {v * WALK_M_PER_MIN}m)")
     pick_gu = g4.selectbox("구", ["서울 전체"] + GU_LIST)
+    village = g5.selectbox("마을버스 정류장", ["포함", "빼고 보기"],
+                           help="'빼고 보기'는 마을버스만 서는 정류장을 뺀다는 뜻이에요. "
+                                "일반 버스도 같이 서는 정류장은 그대로 남아요.")
 
 # 제외 기준은 ④ 탭에서 바꾼다. 위에서 먼저 계산해야 하므로 session_state에서 읽는다.
 EXCLUDE = {"ex_end": ("제외_기종점", "기점·종점 빼기"), "ex_turn": ("제외_회차차고지", "회차지·차고지·종점 이름 빼기"),
            "ex_tmp": ("제외_임시", "임시 정류장 빼기"), "ex_out": ("제외_서울밖", "서울 밖(경기도 구간) 빼기")}
 base = df.copy()
+if village == "빼고 보기":
+    base = base[base["노선종류"] != VILLAGE_ORDER[0]]
 for key, (col, _) in EXCLUDE.items():
     if st.session_state.get(key, True):
         base = base[~base[col]]
@@ -262,7 +286,7 @@ where = "서울" if pick_gu == "서울 전체" else pick_gu
 pct = f"{n_ghost / n_all * 100:.1f}" if n_all else "0"
 st.markdown(f"""
 <div class="led-board" role="group" aria-label="지금 조건의 요약 숫자">
-  <div class="led-cell"><div class="led-label">{where} 정류장</div><div class="led-value">{n_all:,}<small>곳</small></div><div class="led-foot">기준: {basis} · 2026년 10월</div></div>
+  <div class="led-cell"><div class="led-label">{where} 정류장</div><div class="led-value">{n_all:,}<small>곳</small></div><div class="led-foot">기준: {basis} · 2026년 10월{" · 마을버스 뺌" if village == "빼고 보기" else ""}</div></div>
   <div class="led-cell"><div class="led-label">유령 정류장</div><div class="led-value">{n_ghost:,}<small>곳</small></div><div class="led-foot">하루 {ghost_max}명 이하 · 전체의 {pct}%</div></div>
   <div class="led-cell"><div class="led-label">정리 검토 후보</div><div class="led-value blue">{n_cand:,}<small>곳</small></div><div class="led-foot">걸어서 {walk_max}분 안에 대안 있음</div></div>
   <div class="led-cell"><div class="led-label">지켜야 할 유령</div><div class="led-value orange">{n_keep:,}<small>곳</small></div><div class="led-foot">대안까지 {walk_max}분 넘게 걸림</div></div>
@@ -564,6 +588,38 @@ with tab2:
         "정류소명": "정류장", "평일승하차": "평일 하루 승하차", "주말승하차": "주말 하루 승하차",
         "걷는시간_분": "대안까지 걷는 시간(분)", "노선수": "노선 수"}).round(1),
         hide_index=True, width="stretch", height=300)
+
+    # ---- 그래프 03-4: 어떤 버스가 서는 정류장이 유령이 될까 ----
+    vk = (d.groupby("노선종류").agg(전체=("유령", "size"), 유령=("유령", "sum"))
+          .reindex(VILLAGE_ORDER + ["노선 정보 없음"]).dropna().astype(int))
+    vk = vk[vk["전체"] > 0]
+    vk["비율"] = vk["유령"] / vk["전체"] * 100
+    v_n = int(vk.loc[VILLAGE_ORDER[0], "유령"]) if VILLAGE_ORDER[0] in vk.index else 0
+    v_share = v_n / n_ghost * 100 if n_ghost else 0
+    if village == "빼고 보기":
+        sub4 = ("지금은 위쪽 조건에서 마을버스만 서는 정류장을 뺐어요. '포함'으로 바꾸면 그 정류장들이 다시 들어와요. "
+                f"남은 유령 정류장은 {n_ghost:,}곳이에요.")
+    else:
+        sub4 = (f"{where} 유령 정류장 {n_ghost:,}곳 중 <b>{v_n:,}곳({v_share:.0f}%)</b>은 마을버스만 서는 정류장이에요. "
+                "막대는 유령 정류장 수, 끝의 글자는 그 종류 전체 정류장 중 몇 곳인지예요. "
+                "일반 버스가 하나라도 서는 정류장은 유령이 되는 일이 드물어요.")
+    section("03-4", "유령 정류장은 대부분 마을버스 정류장이다" if village == "포함" and v_share >= 50
+            else "어떤 버스가 서는 정류장이 유령이 될까", sub4)
+    vk = vk.iloc[::-1]
+    fig_v = go.Figure(go.Bar(
+        x=vk["유령"], y=vk.index, orientation="h",
+        marker=dict(color=[BLUE if k == VILLAGE_ORDER[0] else "#9aa4b2" for k in vk.index], line=dict(width=0)),
+        hovertemplate="<b>%{y}</b><br>유령 정류장 %{x:,}곳<extra></extra>"))
+    fig_v.add_trace(go.Scatter(
+        x=vk["유령"], y=vk.index, mode="text", hoverinfo="skip", showlegend=False, cliponaxis=False,
+        text=[f"   전체 {t:,}곳 중 {g:,}곳 ({r:.1f}%)" for t, g, r in zip(vk["전체"], vk["유령"], vk["비율"])],
+        textposition="middle right", textfont=dict(size=13, color=INK)))
+    fig_v.update_layout(height=60 * len(vk) + 90, showlegend=False, bargap=0.35, margin=dict(l=0, r=10, t=10, b=0),
+                        xaxis=dict(title="유령 정류장 수 (곳)", range=[0, max(1, vk["유령"].max()) * 1.9]),
+                        yaxis=dict(title=None))
+    st.plotly_chart(fig_v, width="stretch", config=CHART_CFG)
+    st.markdown('<p class="foot">마을버스는 구 이름으로 시작하는 노선(예: 종로13, 강서05)으로 나눴어요. '
+                '마을버스도 교통카드로 타면 같은 승하차 자료에 잡혀요.</p>', unsafe_allow_html=True)
 
 # ======================= 탭 3: 없애도 될까 =======================
 with tab3:
