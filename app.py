@@ -59,6 +59,17 @@ def load_daily():
     return dd
 
 
+@st.cache_data
+def load_neighbors():
+    return pd.read_csv("stop_neighbors.csv", dtype={"NODE_ID": str, "노선명": str})
+
+
+@st.cache_data
+def load_routes():
+    r = pd.read_csv("stop_routes.csv", dtype=str)
+    return dict(zip(r["NODE_ID"], r["노선목록"].str.split("|")))
+
+
 df = load()
 GU = load_gu()
 DAILY = load_daily()
@@ -114,6 +125,27 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 [role="tab"] p {font-size:1rem !important; font-weight:600; color:#5b6573;}
 [role="tab"][aria-selected="true"] p {color:#1d3f7a !important; font-weight:800;}
 .react-aria-SelectionIndicator, div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] {display:none !important;}
+
+
+/* 버스정보안내단말기(BIS) 모양 카드 + 노선 선 그림 */
+.bis2 {background:#0b0b0b; border-radius:18px; padding:14px 16px 46px 16px; border:4px solid #2b2b2b; position:relative; margin-top:6px;}
+.bis2 .brand {color:#e8e8e8; font-size:0.85rem; font-weight:700; margin:0 0 8px 4px;}
+.bis2 .grid {display:grid; grid-template-columns:1.1fr 1.1fr 1fr; gap:12px;}
+.bis2 .box {border:2px solid #d9d9d9; border-radius:12px; padding:8px 14px 6px 14px; position:relative;}
+.bis2 .big {font-family:"DejaVu Sans", Arial, sans-serif; font-weight:800; font-size:3.4rem; line-height:1; letter-spacing:-0.02em;}
+.bis2 .lab {color:#bdbdbd; font-size:0.8rem; position:absolute; right:12px; top:10px; text-align:right;}
+.bis2 .low {display:flex; align-items:baseline; gap:8px; margin-top:6px; font-weight:800;}
+.bis2 .amber {color:#ffb300; font-size:1.35rem;}
+.bis2 .slash {color:#bdbdbd; font-size:1.05rem;}
+.bis2 .side {background:#1c1c1c; border-radius:10px; padding:10px 14px; color:#eaeaea; display:flex; flex-direction:column; gap:8px; font-weight:700;}
+.bis2 .more {display:flex; gap:22px; margin:10px 4px 0 4px; flex-wrap:wrap;}
+.bis2 .more b {font-family:"DejaVu Sans", Arial, sans-serif; font-size:1.6rem; display:block; line-height:1.1;}
+.bis2 .more span {color:#fff; font-weight:700; font-size:0.85rem;}
+.bis2 .ars {position:absolute; right:18px; bottom:10px; color:#fff; font-family:"DejaVu Sans Mono", monospace; font-weight:800; font-size:1.5rem;}
+.routeline {background:#fff; border:1px solid #e3e7ee; border-radius:16px; padding:10px 12px 4px 12px; margin-top:12px;}
+.routeline .cap {color:#5b6573; font-size:0.85rem; margin:2px 6px 0 6px;}
+[data-testid="stExpander"] summary p {font-weight:800; color:#1d3f7a; font-size:1.02rem;}
+@media (max-width: 900px) {.bis2 .grid {grid-template-columns:1fr;}}
 
 /* 그래프 제목 = 정류장 안내판 */
 .sec {display:flex; align-items:center; gap:12px; margin:22px 0 4px 0;}
@@ -559,6 +591,92 @@ with tab3:
     fig4.update_layout(height=400, xaxis=dict(title="대안 정류장까지 걷는 시간", type="category"),
                        yaxis=dict(title="유령 정류장 수 (곳)", range=[0, max(1, binned.max()) * 1.2]), bargap=0.25)
     st.plotly_chart(fig4, width="stretch", config=CHART_CFG)
+
+    # ---- 펼치기: 유령 정류장 하나를 골라 안내판 + 노선 선 그림으로 보기 ----
+    with st.expander("🚏 정류장 하나를 골라 보기: 이 정류장이 없어지면 어디까지 걸어야 할까? (눌러서 펼치기)"):
+        ROUTES = load_routes()
+        NB = load_neighbors()
+        pick_list = ghosts.sort_values("승하차")
+        if pick_list.empty:
+            st.info("지금 조건에는 유령 정류장이 없어요.")
+        else:
+            lbls = (pick_list["정류소명"] + " (" + pick_list["구"] + " · " + pick_list["ARS_ID"] + ")").tolist()
+            default_card = next((i for i, t in enumerate(lbls) if t.startswith("형제봉입구")), 0)
+            chosen = st.selectbox("정류장 고르기 (이용객 적은 순)", lbls, index=default_card, key="card_stop")
+            row = pick_list.iloc[lbls.index(chosen)]
+            rts = ROUTES.get(row["NODE_ID"], [])
+
+            def route_color(n):
+                if n.startswith("N"):
+                    return "#1d3f7a"   # 심야
+                if not n[:1].isdigit():
+                    return "#5bb025"   # 마을버스(구 이름으로 시작)
+                if len(n) == 2:
+                    return "#f2b705"   # 순환
+                if len(n) == 3:
+                    return "#3b6fc4"   # 간선
+                if n.startswith("9"):
+                    return "#e6443a"   # 광역
+                return "#5bb025"       # 지선
+
+            nb = NB[NB["NODE_ID"] == row["NODE_ID"]].copy()
+            nb["가까운쪽"] = nb[["앞_거리", "뒤_거리"]].min(axis=1)
+            main = nb.sort_values("가까운쪽").iloc[0] if len(nb) else None
+            main_rt = main["노선명"] if main is not None else (rts[0] if rts else "-")
+            mc = route_color(main_rt)
+            others = [n for n in rts if n != main_rt]
+            more = "".join(f'<div><b style="color:{route_color(n)}">{n}</b><span>같은 정류장</span></div>' for n in others[:5])
+            ars = f"{row['ARS_ID'][:2]}-{row['ARS_ID'][2:]}"
+            kind = "정리 검토 후보" if row["대안가까움"] else "지켜야 할 유령"
+            st.markdown(f"""
+<div class="bis2">
+  <div class="brand">서울의 유령 버스 정류장 · {row['구']}</div>
+  <div class="grid">
+    <div class="box"><div class="lab">이 정류장<br>하루 승하차</div>
+      <div class="big" style="color:{mc}">{main_rt}</div>
+      <div class="low"><span class="amber">하루 {row['승하차']:.1f}명</span><span class="slash">/ 평일 {row['평일승하차']:.1f}명</span></div></div>
+    <div class="box"><div class="lab">대안 정류장까지<br>걸어서</div>
+      <div class="big" style="color:#ffffff">{row['걷는시간_분']:.1f}<span style="font-size:1.6rem">분</span></div>
+      <div class="low"><span class="amber">약 {row['앞뒤최소거리_m']:.0f}m</span><span class="slash">/ 주말 {row['주말승하차']:.1f}명</span></div></div>
+    <div class="side">
+      <div>🏷 {kind}</div>
+      <div>🚌 지나가는 노선 {int(row['노선수'])}개</div>
+      <div>📍 {row['정류소명']}</div>
+    </div>
+  </div>
+  <div class="more">{more}</div>
+  <div class="ars">{ars}</div>
+</div>""", unsafe_allow_html=True)
+
+            if main is not None:
+                def short(x):
+                    x = x if isinstance(x, str) else "(기점·종점)"
+                    return x if len(x) <= 9 else x[:8] + "…"
+
+                def seg(dist):
+                    return f"{dist:.0f}m · 걸어서 {dist / WALK_M_PER_MIN:.1f}분" if pd.notna(dist) else "-"
+                pd_, nd_ = main["앞_거리"], main["뒤_거리"]
+                near_prev = pd.notna(pd_) and (pd.isna(nd_) or pd_ <= nd_)
+                svg = f"""<svg viewBox="0 0 900 150" width="100%" role="img" aria-label="{main_rt}번 노선에서 이 정류장과 앞뒤 정류장">
+<line x1="30" y1="62" x2="870" y2="62" stroke="{mc}" stroke-width="10" stroke-linecap="round" opacity="0.25"/>
+<line x1="150" y1="62" x2="750" y2="62" stroke="{mc}" stroke-width="10" stroke-linecap="round"/>
+<text x="30" y="40" font-size="15" fill="#5b6573" font-weight="700">{main_rt}번 노선 →</text>
+<text x="300" y="44" font-size="15" text-anchor="middle" fill="{'#1d3f7a' if near_prev else '#5b6573'}" font-weight="{'800' if near_prev else '500'}">{seg(pd_)}</text>
+<text x="600" y="44" font-size="15" text-anchor="middle" fill="{'#1d3f7a' if not near_prev else '#5b6573'}" font-weight="{'800' if not near_prev else '500'}">{seg(nd_)}</text>
+<circle cx="150" cy="62" r="13" fill="#fff" stroke="{mc}" stroke-width="5"/>
+<circle cx="750" cy="62" r="13" fill="#fff" stroke="{mc}" stroke-width="5"/>
+<circle cx="450" cy="62" r="22" fill="#ffc93c" stroke="#1d3f7a" stroke-width="5"/>
+<path d="M440 66 q0 -14 10 -14 q10 0 10 14 v9 l-3.3 -3 l-3.3 3 l-3.4 -3 l-3.3 3 l-3.4 -3 l-3.3 3 z" fill="#fff" stroke="#1d3f7a" stroke-width="1.5"/>
+<circle cx="446" cy="64" r="1.6" fill="#1d3f7a"/><circle cx="454" cy="64" r="1.6" fill="#1d3f7a"/>
+<text x="150" y="105" font-size="16" text-anchor="middle" fill="#1f2733">{short(main['앞_이름'])}</text>
+<text x="150" y="126" font-size="13" text-anchor="middle" fill="#8a93a0">앞 정류장</text>
+<text x="450" y="112" font-size="18" text-anchor="middle" fill="#1d3f7a" font-weight="800">{short(row['정류소명'])}</text>
+<text x="450" y="134" font-size="13" text-anchor="middle" fill="#8a93a0">고른 유령 정류장 · 하루 {row['승하차']:.1f}명</text>
+<text x="750" y="105" font-size="16" text-anchor="middle" fill="#1f2733">{short(main['뒤_이름'])}</text>
+<text x="750" y="126" font-size="13" text-anchor="middle" fill="#8a93a0">뒤 정류장</text>
+</svg>"""
+                st.markdown(f'<div class="routeline">{svg}<p class="cap">이 정류장이 없어지면 같은 {main_rt}번 버스를 타러 '
+                            f'굵게 표시한 쪽 정류장까지 걸어가면 돼요. 거리는 직선거리예요.</p></div>', unsafe_allow_html=True)
 
     # ---- 확인: 유령 정류장은 정말 더 붙어 있나 ----
     others = d[~d["유령"]]
