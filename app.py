@@ -214,6 +214,11 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 .pipe .d {font-size:0.78rem; color:#5b6573; line-height:1.45;}
 .pipe .hi .k, .pipe .hi .d {color:#c9d6ee;} .pipe .hi .v {color:#ffc93c;}
 .pipe .ar {align-self:center; color:#9aa4b2; font-weight:900;}
+.vbox {background:#f4f6fa; border-radius:12px; padding:18px 20px; margin-top:30px;}
+.vbox .vh {font-weight:800; color:#1d3f7a; margin-bottom:12px;}
+.vrow {display:flex; gap:12px; align-items:flex-start; margin:12px 0; font-size:0.95rem; color:#5b6573; line-height:1.5;}
+.vrow b {color:#1f2733;} .vrow .pct {font-weight:800; color:#1d3f7a;}
+.vrow i {width:14px; height:14px; border-radius:4px; margin-top:4px; flex:none;}
 .foot {color:#8a93a0; font-size:0.8rem; margin-top:-4px;}
 </style>
 """, unsafe_allow_html=True)
@@ -518,7 +523,7 @@ with tab2:
             "정류장 하나를 골라 10월 한 달 하루 이용객을 선으로 그렸어요. 회색 띠는 주말과 연휴예요. "
             "회사·학교 앞 정류장은 평일엔 사람이 많다가 회색 띠마다 뚝 떨어져요. 늘 쓸모없는 게 아니라 특정 날에만 비는 거예요.")
     cand = typed[typed["NODE_ID"].isin(set(DAILY["NODE_ID"]))].copy()
-    cand["표시"] = cand["정류소명"] + " (" + cand["구"] + " · " + cand["ARS_ID"] + ") · " + cand["유형"]
+    cand["표시"] = cand["정류소명"] + " (" + cand["구"] + " · " + cand["ARS_ID"] + ") · " + cand["유형"].astype(str)
     cand = cand.sort_values(["유형", "평일승하차"], ascending=[True, False])
     with st.container(key="chart_bar_line"):
         bar_title("이 그래프에만 걸리는 조건")
@@ -644,23 +649,35 @@ with tab2:
                 f"남은 유령 정류장은 {n_ghost:,}곳이에요.")
     else:
         sub4 = (f"{where} 유령 정류장 {n_ghost:,}곳 중 <b>{v_n:,}곳({v_share:.0f}%)</b>은 마을버스만 서는 정류장이에요. "
-                "막대는 유령 정류장 수, 끝의 글자는 그 종류 전체 정류장 중 몇 곳인지예요. "
+                "원은 유령 정류장이 어떤 종류로 나뉘는지, 오른쪽 글은 그 종류 정류장 중 몇 %가 유령인지예요. "
                 "일반 버스가 하나라도 서는 정류장은 유령이 되는 일이 드물어요.")
     section("03-4", "유령 정류장은 대부분 마을버스 정류장이다" if village == "포함" and v_share >= 50
             else "어떤 버스가 서는 정류장이 유령이 될까", sub4)
-    vk = vk.iloc[::-1]
-    fig_v = go.Figure(go.Bar(
-        x=vk["유령"], y=vk.index, orientation="h",
-        marker=dict(color=[BLUE if k == VILLAGE_ORDER[0] else "#9aa4b2" for k in vk.index], line=dict(width=0)),
-        hovertemplate="<b>%{y}</b><br>유령 정류장 %{x:,}곳<extra></extra>"))
-    fig_v.add_trace(go.Scatter(
-        x=vk["유령"], y=vk.index, mode="text", hoverinfo="skip", showlegend=False, cliponaxis=False,
-        text=[f"   전체 {t:,}곳 중 {g:,}곳 ({r:.1f}%)" for t, g, r in zip(vk["전체"], vk["유령"], vk["비율"])],
-        textposition="middle right", textfont=dict(size=13, color=INK)))
-    fig_v.update_layout(height=60 * len(vk) + 90, showlegend=False, bargap=0.35, margin=dict(l=0, r=10, t=10, b=0),
-                        xaxis=dict(title="유령 정류장 수 (곳)", range=[0, max(1, vk["유령"].max()) * 1.9]),
-                        yaxis=dict(title=None))
-    st.plotly_chart(fig_v, width="stretch", config=CHART_CFG)
+    vk = vk[vk["유령"] > 0]
+    if len(vk) == 0:
+        st.info("지금 조건에서는 유령 정류장이 없어요.")
+    else:
+        pie_col, txt_col = st.columns([1.1, 1])
+        pie_colors = {VILLAGE_ORDER[0]: BLUE, VILLAGE_ORDER[1]: "#c9ced6", VILLAGE_ORDER[2]: "#9aa4b2", "노선 정보 없음": "#e3e7ee"}
+        fig_v = go.Figure(go.Pie(
+            labels=vk.index, values=vk["유령"], hole=0.58, sort=False, direction="clockwise", rotation=0,
+            marker=dict(colors=[pie_colors[k] for k in vk.index], line=dict(color="white", width=3)),
+            texttemplate="%{value:,}곳", textposition="outside", textfont=dict(size=14, color=INK),
+            hovertemplate="<b>%{label}</b><br>유령 %{value:,}곳 (%{percent})<extra></extra>"))
+        top = vk["유령"].idxmax()
+        fig_v.add_annotation(text=f"<b>{vk.loc[top, '유령'] / vk['유령'].sum() * 100:.0f}%</b><br>"
+                                  f"<span style='font-size:13px'>{top.replace(' 서는 정류장', '')}</span>",
+                             x=0.5, y=0.5, showarrow=False, font=dict(size=30, color=NAVY))
+        fig_v.update_layout(height=360, showlegend=True, margin=dict(l=10, r=10, t=20, b=10),
+                            legend=dict(orientation="h", y=-0.05, x=0.5, xanchor="center"))
+        pie_col.plotly_chart(fig_v, width="stretch", config=CHART_CFG)
+        # 파이는 '유령 중 몫'만 보여 주므로, '그 종류 정류장 중 몇 %가 유령인지'는 옆에 글로 붙인다
+        rows = "".join(
+            f'<div class="vrow"><i style="background:{pie_colors[k]}"></i><div><b>{k}</b><br>'
+            f'전체 {t:,}곳 중 {g:,}곳이 유령 <span class="pct">({r:.1f}%)</span></div></div>'
+            for k, t, g, r in zip(vk.index, vk["전체"], vk["유령"], vk["비율"]))
+        txt_col.markdown(f'<div class="vbox"><div class="vh">그 종류 정류장 중 유령은 몇 %일까?</div>{rows}</div>',
+                         unsafe_allow_html=True)
     st.markdown('<p class="foot">마을버스는 구 이름으로 시작하는 노선(예: 종로13, 강서05)으로 나눴어요. '
                 '마을버스도 교통카드로 타면 같은 승하차 자료에 잡혀요.</p>', unsafe_allow_html=True)
 
