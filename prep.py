@@ -8,6 +8,9 @@
 
 출력
   - stops_summary.csv : 정류장별 하루 평균 승하차, 같은 노선 앞뒤 정류장까지 거리, 구, 제외 표시
+  - stops_daily.csv   : 날짜별 승하차 (03-2 선그래프용)
+  - stop_routes.csv   : 정류장별 노선 목록 (③ 탭 전광판용)
+  - stop_neighbors.csv: 노선별 앞뒤 정류장 이름과 거리 (③ 탭 노선 선 그림용)
 
 사용법
   python prep.py data/BUS_STATION_BOARDING_MONTH_202610.csv data/route_stops.xlsx data/seoul_gu.geojson
@@ -133,6 +136,35 @@ def daily_table(b, keep_ids, path="stops_daily.csv"):
     print(f"저장: {path} ({len(daily):,}행)")
 
 
+def route_tables(route_path, summary, routes_out="stop_routes.csv", nb_out="stop_neighbors.csv"):
+    """③ 탭 펼치기 칸용 표 두 개를 만든다.
+    - stop_routes.csv   : 정류장마다 서는 노선 번호 목록 (전광판의 노선 번호)
+    - stop_neighbors.csv: 정류장 × 노선마다 바로 앞·뒤 정류장 이름과 거리 (노선 선 그림)
+    '(가상)' 경로점은 실제로 탈 수 없으므로 앞뒤 이웃에서도 뺀다."""
+    r = pd.read_excel(route_path, dtype=str)
+    r = r[~r["정류소명"].str.contains("가상", na=False)].copy()
+    for c in ("순번", "X좌표", "Y좌표"):
+        r[c] = pd.to_numeric(r[c])
+
+    routes = (r.groupby("NODE_ID")["노선명"]
+              .apply(lambda x: "|".join(sorted(set(x.str.strip())))).reset_index()
+              .rename(columns={"노선명": "노선목록"}))
+    routes.to_csv(routes_out, index=False, encoding="utf-8-sig")
+    print(f"저장: {routes_out} ({len(routes):,}행)")
+
+    r = r.sort_values(["ROUTE_ID", "순번"])
+    g = r.groupby("ROUTE_ID")
+    for side, shift in (("앞", 1), ("뒤", -1)):
+        r[f"{side}_이름"] = g["정류소명"].shift(shift)
+        r[f"{side}_거리"] = haversine_m(r["Y좌표"], r["X좌표"], g["Y좌표"].shift(shift), g["X좌표"].shift(shift)).round(0)
+    # 펼치기 칸에서 고를 수 있는 정류장(평일 또는 주말 하루 100명 이하)만 남겨 파일을 작게 한다
+    low = ((summary["평일_승차"] + summary["평일_하차"]) <= 100) | ((summary["주말_승차"] + summary["주말_하차"]) <= 100)
+    keep = set(summary.loc[low, "NODE_ID"].astype(str))
+    nb = r[r["NODE_ID"].isin(keep)][["NODE_ID", "노선명", "순번", "앞_이름", "앞_거리", "뒤_이름", "뒤_거리"]]
+    nb.to_csv(nb_out, index=False, encoding="utf-8-sig")
+    print(f"저장: {nb_out} ({len(nb):,}행)")
+
+
 def main(board_path, route_path, geo_path):
     print("1) 승하차 읽기")
     b = load_boarding(board_path)
@@ -177,6 +209,9 @@ def main(board_path, route_path, geo_path):
     print("6) line 그래프용 날짜별 표")
     low = (s[["평일_승차", "평일_하차"]].sum(axis=1) <= 100) | (s[["주말_승차", "주말_하차"]].sum(axis=1) <= 100)
     daily_table(b, set(s.loc[low, "NODE_ID"].astype(str)))
+
+    print("7) 펼치기 칸용 노선 목록과 앞뒤 정류장 표")
+    route_tables(route_path, s)
 
 
 if __name__ == "__main__":
