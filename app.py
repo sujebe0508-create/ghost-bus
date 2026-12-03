@@ -123,19 +123,20 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 /* 머리말: 노선도 바탕 + 도착 안내판 */
 .hero {background:#f4f7fc; border:1px solid #dfe6f1; border-radius:18px; padding:26px 32px 26px 28px; margin:18px 0 6px 0;}
 .hero .top {display:flex; gap:24px; align-items:center;}
-.hero .stopimg {flex:none;}
+.hero .stopimg {flex:none;} .hero .stopimg svg {width:clamp(90px, 9vw, 130px); height:auto;}
 @media (max-width: 900px) {.hero .stopimg {display:none;}}
-.hero .txt {flex:1.55; min-width:0;}
+@media (max-width: 900px) {.hero .top {flex-direction:column;} .hero .board {flex:auto;}}
+.hero .txt {flex:1.7; min-width:0;}
 .hero .tag {display:inline-flex; gap:8px; align-items:center; font-size:0.82rem; font-weight:800; color:#1d3f7a; letter-spacing:0.03em;}
 .hero .tag i {width:10px; height:10px; border-radius:50%; background:#ffc93c; display:inline-block;}
-.hero h1 {font-size:2.7rem; line-height:1.15; margin:10px 0 8px 0; padding:0; font-weight:900; color:#1d3f7a !important; letter-spacing:-0.02em;}
+.hero h1 {font-size:clamp(1.9rem, 3vw, 2.7rem); white-space:nowrap; line-height:1.15; margin:10px 0 8px 0; padding:0; font-weight:900; color:#1d3f7a !important; letter-spacing:-0.02em;}
 .hero h1 em {font-style:normal; color:#3767B0;}
-.hero .sub {margin:0; font-size:1rem; color:#5b6573; line-height:1.65;}
+.hero .sub {margin:0; font-size:1rem; color:#5b6573; line-height:1.65; word-break:keep-all;}
 .hero .sub b {color:#1f2733;}
 .hero .q2 {font-size:1.15rem; font-weight:800; color:#1f2733; margin:0 0 10px 0;}
 .hero .def {display:inline-block; background:#fff; border:2px solid #ffc93c; border-radius:10px; padding:7px 12px; font-size:0.95rem; color:#1f2733; margin-bottom:10px;}
 .hero .def b {color:#1d3f7a;} .hero .def span {display:block; color:#8a93a0; font-size:0.8rem; margin-top:2px;}
-.hero .board {flex:1; background:#fff; border:1px solid #dfe6f1; border-radius:14px; padding:16px 20px; display:flex; flex-direction:column; gap:9px; justify-content:center;}
+.hero .board {flex:0 0 300px; background:#fff; border:1px solid #dfe6f1; border-radius:14px; padding:16px 20px; display:flex; flex-direction:column; gap:9px; justify-content:center;}
 .hero .board .rh {font-size:0.8rem; font-weight:800; color:#5b6573;}
 .hero .board .row {display:flex; align-items:center; gap:12px; font-size:0.93rem; color:#5b6573;}
 .hero .board .row b {color:#1f2733;}
@@ -351,17 +352,17 @@ hero_slot.markdown(f"""
   <span class="tag"><i></i>서울 버스 승하차 자료 · 2026년 10월 · 마을버스 {"포함" if village == "포함" else "뺌"}</span>
   <h1>서울의 <em>한산한</em> 버스 정류장</h1>
   <div class="q2">이용객이 적은 정류장은 알맞은 자리에 있을까?</div>
-  <div class="def">📏 <b>한산한 정류장</b> = 하루 평균 타고 내리는 사람(승차 + 하차)이 <b>{ghost_max}명 이하</b>인 정류장
-   <span>{basis} 날짜 기준 · 위쪽 조건 줄에서 바꿀 수 있어요</span></div>
-  <p class="sub"><b>없앨 정류장 목록이 아니에요.</b> 이용객이 적어도 꼭 필요한 정류장일 수 있어서,
-  합치거나 옮길 만한 곳과 지켜야 할 곳을 나눠 <b>현장 조사 전에 1차로 걸러 내는</b> 데 써요.</p>
+  <div class="def">📏 <b>한산한 정류장</b> = 하루 평균 승하차 <b>{ghost_max}명 이하</b>
+   <span>승차 + 하차를 더한 수 · {basis} 날짜 기준 · 위쪽 조건 줄에서 바꿀 수 있어요</span></div>
+  <p class="sub"><b>없앨 정류장 목록이 아니에요.</b> 합치거나 옮길 만한 곳과 지켜야 할 곳을 나눠,
+  <b>현장 조사 전에 1차로 걸러 내는</b> 데 써요.</p>
  </div>
  <div class="board">
-  <div class="rh">한산한 정류장에 서는 버스 · {where} · 하루 {ghost_max}명 이하</div>
-  <div class="row"><span class="chip" style="background:#3767B0">마을</span><span>한산 <b>{hv:,}곳</b> · 마을버스만 서는 정류장</span></div>
-  <div class="row"><span class="chip" style="background:#56657A">일반</span><span>한산 <b>{hb:,}곳</b> · 일반 버스만 서는 정류장</span></div>
-  <div class="row"><span class="chip" style="background:#9aa4b2">함께</span><span>한산 <b>{hg:,}곳</b> · 둘 다 서는 정류장</span></div>
-  <div class="next">이용객이 적다는 뜻일 뿐, <b>필요 없다는 뜻은 아니에요</b></div>
+  <div class="rh">한산한 정류장에 서는 버스 · {where}</div>
+  <div class="row"><span class="chip" style="background:#3767B0">마을</span><span><b>{hv:,}곳</b> · 마을버스만 서요</span></div>
+  <div class="row"><span class="chip" style="background:#56657A">일반</span><span><b>{hb:,}곳</b> · 일반 버스만 서요</span></div>
+  <div class="row"><span class="chip" style="background:#9aa4b2">함께</span><span><b>{hg:,}곳</b> · 둘 다 서요</span></div>
+  <div class="next">한산하다고 <b>필요 없는 건 아니에요</b></div>
  </div>
 </div>
 </div>""", unsafe_allow_html=True)
