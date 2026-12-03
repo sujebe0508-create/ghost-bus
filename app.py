@@ -251,6 +251,13 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 .sum-k {margin-top:14px; background:#1d3f7a; color:#fff; border-radius:10px; padding:12px 16px; font-size:1rem; line-height:1.6;}
 .sum-k b {color:#ffc93c;}
 @media (max-width: 900px) {.sum-row {flex-direction:column;}}
+.fac2 {display:flex; gap:14px; margin:6px 0 8px 0;}
+.fac2 .fc {flex:1; border-radius:14px; padding:18px 22px; background:#f4f7fc; border-left:8px solid #3767B0;}
+.fac2 .fc.o {border-left-color:#E2972A; background:#fdf6ec;}
+.fac2 .k {font-weight:800; color:#5b6573; font-size:0.95rem;}
+.fac2 .v {font-size:2.4rem; font-weight:900; color:#1d3f7a; margin:2px 0;} .fac2 .fc.o .v {color:#C77C12;}
+.fac2 .v small {font-size:1rem; margin-left:3px;}
+.fac2 .d {color:#5b6573; font-size:0.92rem; line-height:1.6;}
 .foot {color:#8a93a0; font-size:0.8rem; margin-top:-4px;}
 </style>
 """, unsafe_allow_html=True)
@@ -880,6 +887,29 @@ with tab3:
                        yaxis=dict(title="한산한 정류장 수 (곳)", range=[0, max(1, binned.max()) * 1.2]), bargap=0.25)
     st.plotly_chart(fig4, width="stretch", config=CHART_CFG)
 
+    # ---- 04-2: 후보 주변에 학교·병원이 있나 ----
+    if "학교_300m" in ghosts.columns:
+        cg = ghosts[ghosts["대안가까움"]].copy()
+        sch = (cg["학교_300m"].fillna(0) > 0) | (cg.get("대학_500m", 0).fillna(0) > 0 if "대학_500m" in cg else False)
+        hos = cg["병원_300m"].fillna(0) > 0
+        fac_order = ["학교·대학과 병원 둘 다", "학교·대학만", "병원만", "아무것도 없음"]
+        fac_n = [int((sch & hos).sum()), int((sch & ~hos).sum()), int((~sch & hos).sum()), int((~sch & ~hos).sum())]
+        old_gu = int((cg["고령비율"] >= ELDER_AVG).sum()) if "고령비율" in cg.columns else 0
+        section("04-2", f"후보 {len(cg):,}곳 중 {fac_n[3]:,}곳은 주변에 학교·대학·병원이 없다",
+                "학교(초중고 300m, 대학 500m)나 병원(300m)이 가까우면 학생, 환자, 어르신이 쓰는 정류장일 수 있어서 더 신중하게 봐야 해요. "
+                "그래서 합치거나 옮길 후보를 주변 시설로 한 번 더 나눴어요. <b>둘 다 없는 곳부터</b> 현장을 살펴보면 돼요. "
+                f"후보 중 {old_gu:,}곳은 65세 이상 비율이 서울 평균({ELDER_AVG}%)보다 높은 구에 있어요.")
+        st.markdown(f"""<div class="fac2">
+ <div class="fc b"><div class="k">먼저 살펴볼 곳</div><div class="v">{fac_n[3]:,}<small>곳</small></div>
+  <div class="d">걸어서 {walk_max}분 안에 같은 버스가 있고, 주변에 학교·대학·병원도 없어요.</div></div>
+ <div class="fc o"><div class="k">신중하게 볼 곳</div><div class="v">{fac_n[0] + fac_n[1] + fac_n[2]:,}<small>곳</small></div>
+  <div class="d">대안은 가깝지만 주변에 시설이 있어요.<br>학교·대학만 {fac_n[1]:,}곳 · 병원만 {fac_n[2]:,}곳 · 둘 다 {fac_n[0]:,}곳</div></div>
+</div>""", unsafe_allow_html=True)
+        st.markdown('<p class="foot">학교는 서울 초·중·고등학교 1,313곳(전국초중등학교위치표준데이터)과 대학 캠퍼스 57곳(대학 주소를 '
+                    '카카오 주소 검색으로 좌표로 바꿈, 캠퍼스가 넓어 500m), 병원은 병원급 이상 '
+                    '의료기관과 보건소 685곳(서울시 병의원 위치 정보)이에요. 동네 의원은 1만 곳이 넘어 거의 모든 정류장 근처에 '
+                    '있어서 뺐어요. 300m는 걸어서 약 4분 거리예요.</p>', unsafe_allow_html=True)
+
     # ---- 목록: 막대에 어떤 정류장이 들어 있나 ----
     with st.container(key="chart_bar_walklist"):
         bar_title("막대 속 정류장 목록")
@@ -912,32 +942,6 @@ with tab3:
         "정류소명": "정류장", "ARS_ID": "정류장 번호", "승하차": f"하루 승하차 ({basis})",
         "걷는시간_분": "대안까지 걷는 시간(분)", "대안": "가장 가까운 대안 정류장 (노선)", "노선종류": "서는 버스"}).round(1),
         hide_index=True, width="stretch", height=320)
-
-    # ---- 04-2: 후보 주변에 학교·병원이 있나 ----
-    if "학교_300m" in ghosts.columns:
-        cg = ghosts[ghosts["대안가까움"]].copy()
-        sch = (cg["학교_300m"].fillna(0) > 0) | (cg.get("대학_500m", 0).fillna(0) > 0 if "대학_500m" in cg else False)
-        hos = cg["병원_300m"].fillna(0) > 0
-        fac_order = ["학교·병원 둘 다 있음", "학교만 있음", "병원만 있음", "둘 다 없음"]
-        fac_n = [int((sch & hos).sum()), int((sch & ~hos).sum()), int((~sch & hos).sum()), int((~sch & ~hos).sum())]
-        old_gu = int((cg["고령비율"] >= ELDER_AVG).sum()) if "고령비율" in cg.columns else 0
-        section("04-2", f"후보 {len(cg):,}곳 중 {fac_n[3]:,}곳은 주변에 학교도 병원도 없다",
-                "학교(초중고 300m, 대학 500m)나 병원(300m)이 가까우면 학생, 환자, 어르신이 쓰는 정류장일 수 있어서 더 신중하게 봐야 해요. "
-                "그래서 합치거나 옮길 후보를 주변 시설로 한 번 더 나눴어요. <b>둘 다 없는 곳부터</b> 현장을 살펴보면 돼요. "
-                f"후보 중 {old_gu:,}곳은 65세 이상 비율이 서울 평균({ELDER_AVG}%)보다 높은 구에 있어요.")
-        fig_f = go.Figure(go.Bar(
-            x=fac_n[::-1], y=fac_order[::-1], orientation="h",
-            marker=dict(color=[BLUE] + [ORANGE] * 3, line=dict(width=0)),
-            text=[f"  {v:,}곳" for v in fac_n[::-1]], textposition="outside", cliponaxis=False,
-            textfont=dict(size=14, color=INK), hovertemplate="%{y}<br>%{x:,}곳<extra></extra>"))
-        fig_f.update_layout(height=260, bargap=0.35, margin=dict(l=0, r=40, t=10, b=0),
-                            xaxis=dict(title="합치거나 옮길 후보 수 (곳)", range=[0, max(1, max(fac_n)) * 1.25]),
-                            yaxis=dict(title=None))
-        st.plotly_chart(fig_f, width="stretch", config=CHART_CFG)
-        st.markdown('<p class="foot">학교는 서울 초·중·고등학교 1,313곳(전국초중등학교위치표준데이터)과 대학 캠퍼스 57곳(대학 주소를 '
-                    '카카오 주소 검색으로 좌표로 바꿈, 캠퍼스가 넓어 500m), 병원은 병원급 이상 '
-                    '의료기관과 보건소 685곳(서울시 병의원 위치 정보)이에요. 동네 의원은 1만 곳이 넘어 거의 모든 정류장 근처에 '
-                    '있어서 뺐어요. 300m는 걸어서 약 4분 거리예요.</p>', unsafe_allow_html=True)
 
     # ---- 확인: 한산한 정류장은 정말 더 붙어 있나 ----
     others = d[~d["유령"]]
