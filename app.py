@@ -1,5 +1,5 @@
 """
-서울의 한산한 버스 정류장 대시보드 (별명: 유령 정류장)
+서울의 썰렁한 버스 정류장 대시보드 (별명: 유령 정류장)
 실행: streamlit run app.py
 필요 파일: stops_summary.csv (prep.py로 만든 정리 표), seoul_gu.geojson (구 경계)
 """
@@ -13,7 +13,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 
-st.set_page_config(page_title="서울의 한산한 버스 정류장", page_icon="🚏", layout="wide",
+st.set_page_config(page_title="서울의 썰렁한 버스 정류장", page_icon="🚏", layout="wide",
                    initial_sidebar_state="collapsed")
 
 # ---------------- 색과 차트 기본값 ----------------
@@ -49,7 +49,7 @@ def load():
     df["걷는시간_분"] = df["앞뒤최소거리_m"] / WALK_M_PER_MIN
     # 모든 노선 기준: 노선마다 앞뒤 중 가까운 정류장까지 거리를 구하고, 그중 가장 먼 노선의 값을 쓴다.
     # (노선이 여러 개 서는 정류장은 어느 노선을 타느냐에 따라 대안 거리가 다르기 때문)
-    # 앞뒤 정류장 표는 한산한 정류장(평일 또는 주말 하루 100명 이하)만 있으므로, 없는 곳은 기존 값을 쓴다.
+    # 앞뒤 정류장 표는 썰렁한 정류장(평일 또는 주말 하루 100명 이하)만 있으므로, 없는 곳은 기존 값을 쓴다.
     nb = pd.read_csv("stop_neighbors.csv", dtype={"NODE_ID": str})
     nb["노선대안"] = nb[["앞_거리", "뒤_거리"]].min(axis=1)
     worst = (nb.dropna(subset=["노선대안"]).groupby(["NODE_ID", "노선명"])["노선대안"].min()
@@ -301,7 +301,7 @@ with st.container(key="global_bar"):
     g1, g2, g3, g6, g4, g5 = st.columns([0.9, 1.1, 1.15, 1.25, 1, 1])
     basis = g1.selectbox("어느 날 기준?", ["전체", "평일", "주말"],
                          help="주말에는 10월 공휴일(10/3, 10/5 대체공휴일, 10/9)도 들어 있어요.")
-    ghost_max = g2.selectbox("한산 기준 (하루 승하차)", [5, 10, 20, 30, 50, 100], index=2,
+    ghost_max = g2.selectbox("썰렁 기준 (하루 승하차)", [5, 10, 20, 30, 50, 100], index=2,
                              format_func=lambda v: f"{v}명 이하")
     walk_max = g3.selectbox("대안이 가깝다 (걸어서)", [2, 3, 4, 5, 6], index=2,
                             format_func=lambda v: f"{v}분 이내 (약 {v * WALK_M_PER_MIN}m)")
@@ -368,20 +368,20 @@ hero_slot.markdown(f"""
 </svg></div>
  <div class="txt">
   <span class="tag"><i></i>서울 버스 승하차 자료 · 2026년 10월 · 마을버스 {"포함" if village == "포함" else "뺌"}</span>
-  <h1>서울의 <em>한산한</em> 버스 정류장</h1>
+  <h1>서울의 <em>썰렁한</em> 버스 정류장</h1>
   <div class="q2">이용객이 적은 정류장은 알맞은 자리에 있을까?</div>
-  <div class="def">📏 <b>한산한 정류장</b> = 하루 평균 승하차 <b>{ghost_max}명 이하</b>
+  <div class="def">📏 <b>썰렁한 정류장</b> = 하루 평균 승하차 <b>{ghost_max}명 이하</b>인 저이용 정류장
    <span>승차 + 하차를 더한 수 · {basis} 날짜 기준 · 위쪽 조건 줄에서 바꿀 수 있어요</span>
    <span class="off">⚠ 공식 기준이 아니라 이 프로젝트에서 정한 기준이에요 · 서울 정류장 중 이용이 가장 적은 <b>{base["유령"].mean()*100:.1f}%</b> (보통 정류장은 하루 <b>{int(round(base["승하차"].median())):,}명</b>)</span></div>
   <p class="sub"><b>없앨 정류장 목록이 아니에요.</b> 합치거나 옮길 만한 곳과 지켜야 할 곳을 나눠,
   <b>현장 조사 전에 1차로 걸러 내는</b> 데 써요.</p>
  </div>
  <div class="board">
-  <div class="rh">한산한 정류장에 서는 버스 · {where}</div>
+  <div class="rh">썰렁한 정류장에 서는 버스 · {where}</div>
   <div class="row"><span class="chip" style="background:#3767B0">마을</span><span><b>{hv:,}곳</b> · 마을버스만 서요</span></div>
   <div class="row"><span class="chip" style="background:#56657A">일반</span><span><b>{hb:,}곳</b> · 일반 버스만 서요</span></div>
   <div class="row"><span class="chip" style="background:#9aa4b2">함께</span><span><b>{hg:,}곳</b> · 둘 다 서요</span></div>
-  <div class="next">한산하다고 <b>필요 없는 건 아니에요</b></div>
+  <div class="next">썰렁하다고 <b>필요 없는 건 아니에요</b></div>
  </div>
 </div>
 </div>""", unsafe_allow_html=True)
@@ -391,7 +391,7 @@ pct = f"{n_ghost / n_all * 100:.1f}" if n_all else "0"
 st.markdown(f"""
 <div class="led-board" role="group" aria-label="지금 조건의 요약 숫자">
   <div class="led-cell"><div class="led-label">{where} 정류장</div><div class="led-value">{n_all:,}<small>곳</small></div><div class="led-foot">기준: {basis} · 2026년 10월{" · 마을버스 뺌" if village == "빼고 보기" else ""}</div></div>
-  <div class="led-cell"><div class="led-label">한산한 정류장</div><div class="led-value">{n_ghost:,}<small>곳</small></div><div class="led-foot">하루 {ghost_max}명 이하 · 전체의 {pct}%</div></div>
+  <div class="led-cell"><div class="led-label">썰렁한 정류장</div><div class="led-value">{n_ghost:,}<small>곳</small></div><div class="led-foot">하루 {ghost_max}명 이하 · 전체의 {pct}%</div></div>
   <div class="led-cell"><div class="led-label">합치거나 옮길 후보</div><div class="led-value blue">{n_cand:,}<small>곳</small></div><div class="led-foot">걸어서 {walk_max}분 안에 대안 있음</div></div>
   <div class="led-cell"><div class="led-label">지켜야 할 정류장</div><div class="led-value orange">{n_keep:,}<small>곳</small></div><div class="led-foot">대안까지 {walk_max}분 넘게 걸림</div></div>
 </div>""", unsafe_allow_html=True)
@@ -414,7 +414,7 @@ if n_ghost:
     s1 = (f"{top_txt}에 많고, {pct(v_cnt, n_ghost)}는 마을버스만 서는 정류장이에요."
           if pick_gu == "서울 전체" else f"{where} 정류장 {n_all:,}곳 중이에요. {pct(v_cnt, n_ghost)}는 마을버스만 서요.")
 else:
-    a1, s1 = "<b>0곳</b>", f"지금 조건에서는 {where}에 한산한 정류장이 없어요."
+    a1, s1 = "<b>0곳</b>", f"지금 조건에서는 {where}에 썰렁한 정류장이 없어요."
 a2 = f"평일 <b>{n_wd:,}곳</b> → 주말 <b>{n_we:,}곳</b>"
 s2 = (f"늘 비는 곳({n_always:,}곳)보다 주말에만 비는 곳({n_weekend_only:,}곳)이 많아요. "
       "회사·학교 앞처럼 쓰는 날이 정해진 정류장이에요.")
@@ -442,19 +442,19 @@ tab1, tab2, tab3, tab4 = st.tabs(["어디에 있나", "왜 비었을까", "알�
 with tab1:
     # ---- 그래프 1: 지도 ----
     section("01", f"{where} 정류장 {n_all:,}곳 중 {n_ghost:,}곳은 하루 {ghost_max}명도 안 탄다",
-            "회색 점은 모든 정류장, 파란 점은 한산한 정류장이에요. 점에 마우스를 올리면 이름과 이용객 수가 나와요.")
+            "회색 점은 모든 정류장, 파란 점은 썰렁한 정류장이에요. 점에 마우스를 올리면 이름과 이용객 수가 나와요.")
     with st.container(key="chart_bar_map"):
         bar_title("이 지도에만 걸리는 조건")
         m1, m2, _ = st.columns([1, 1, 2])
         show_all = m1.toggle("일반 정류장도 회색으로 보기", True)
-        dot = m2.selectbox("한산한 정류장 점 크기", ["보통", "크게"], index=1)
+        dot = m2.selectbox("썰렁한 정류장 점 크기", ["보통", "크게"], index=1)
     fig = go.Figure()
     if show_all:
         others = d[~d["유령"]]
         fig.add_trace(go.Scattermap(lat=others["Y좌표"], lon=others["X좌표"], mode="markers", name="일반 정류장",
                                     marker=dict(size=4, color=GRAY, opacity=0.55), hoverinfo="skip"))
     fig.add_trace(go.Scattermap(
-        lat=ghosts["Y좌표"], lon=ghosts["X좌표"], mode="markers", name=f"한산한 정류장 (하루 {ghost_max}명 이하)",
+        lat=ghosts["Y좌표"], lon=ghosts["X좌표"], mode="markers", name=f"썰렁한 정류장 (하루 {ghost_max}명 이하)",
         marker=dict(size=11 if dot == "크게" else 8, color=BLUE),
         customdata=ghosts[["정류소명", "구", "승하차", "걷는시간_분"]].values,
         hovertemplate="<b>%{customdata[0]}</b> (%{customdata[1]})<br>하루 %{customdata[2]:.1f}명<br>"
@@ -482,17 +482,17 @@ with tab1:
     corr = gu["전체"].corr(gu["유령"]) if len(gu) > 2 else float("nan")
     top_ratio = gu.sort_values("비율", ascending=False).iloc[0]
     zero = gu[gu["유령"] == 0]["구"].tolist()
-    section("02-1", "구마다 한산한 정류장은 몇 곳일까",
-            "막대는 구별 한산한 정류장 수예요. 파랑은 합치거나 옮길 후보, 주황은 지켜야 할 정류장이고, "
+    section("02-1", "구마다 썰렁한 정류장은 몇 곳일까",
+            "막대는 구별 썰렁한 정류장 수예요. 파랑은 합치거나 옮길 후보, 주황은 지켜야 할 정류장이고, "
             "끝의 글자는 그 구 전체 정류장 중 몇 곳인지예요.")
     with st.container(key="chart_bar_gu"):
         bar_title("이 그래프에만 걸리는 조건")
         s1, s2, _ = st.columns([1, 1, 2])
-        view = s1.selectbox("무엇을 볼까?", ["한산한 정류장 전체 (파랑 + 주황)", "지켜야 할 정류장만 (주황)"],
+        view = s1.selectbox("무엇을 볼까?", ["썰렁한 정류장 전체 (파랑 + 주황)", "지켜야 할 정류장만 (주황)"],
                             help="주황은 수가 적어서 전체와 같이 보면 얇아요. '지켜야 할 정류장만'을 고르면 눈금이 주황에 맞춰 커져요.")
-        sort_by = s2.selectbox("정렬", ["한산한 정류장 많은 순", "지켜야 할 정류장 많은 순", "한산한 정류장 비율 높은 순", "전체 정류장 많은 순"])
-    key = {"한산한 정류장 많은 순": "유령", "지켜야 할 정류장 많은 순": "지켜야 할 정류장",
-           "한산한 정류장 비율 높은 순": "비율", "전체 정류장 많은 순": "전체"}[sort_by]
+        sort_by = s2.selectbox("정렬", ["썰렁한 정류장 많은 순", "지켜야 할 정류장 많은 순", "썰렁한 정류장 비율 높은 순", "전체 정류장 많은 순"])
+    key = {"썰렁한 정류장 많은 순": "유령", "지켜야 할 정류장 많은 순": "지켜야 할 정류장",
+           "썰렁한 정류장 비율 높은 순": "비율", "전체 정류장 많은 순": "전체"}[sort_by]
     only_keep = view.startswith("지켜야")
     if only_keep:
         gu = gu[gu["지켜야 할 정류장"] > 0]
@@ -518,7 +518,7 @@ with tab1:
                               textposition="middle right", textfont=dict(size=12, color=MUTED), cliponaxis=False))
     xmax = max(1, xend.max()) if len(gu) else 1
     fig2.update_layout(barmode="stack", height=max(300, 28 * len(gu) + 80), bargap=0.3,
-                       xaxis=dict(title="지켜야 할 정류장 수 (곳)" if only_keep else "한산한 정류장 수 (곳)",
+                       xaxis=dict(title="지켜야 할 정류장 수 (곳)" if only_keep else "썰렁한 정류장 수 (곳)",
                                   range=[0, xmax * (1.9 if only_keep else 1.75) + 0.5], dtick=1 if only_keep else None),
                        yaxis=dict(title=None), legend=dict(orientation="h", y=1.04, x=0, traceorder="normal"))
     st.plotly_chart(fig2, width="stretch", config=CHART_CFG)
@@ -526,7 +526,7 @@ with tab1:
         st.markdown(f'<p class="foot">▶ 표시가 고른 구({pick_gu})예요. 이 그래프는 비교를 위해 늘 서울 전체 구를 보여 줘요.</p>',
                     unsafe_allow_html=True)
 
-    # ---- 그래프 02-2: 전체 정류장 수 × 한산한 정류장 수 (산점도 + 추세선) ----
+    # ---- 그래프 02-2: 전체 정류장 수 × 썰렁한 정류장 수 (산점도 + 추세선) ----
     rel = (base[base["구"] != "서울 밖"].groupby("구")
            .agg(전체=("유령", "size"), 유령=("유령", "sum")).reset_index())
     slope, intercept = np.polyfit(rel["전체"], rel["유령"], 1) if len(rel) > 2 else (0.0, 0.0)
@@ -539,13 +539,13 @@ with tab1:
     odd = rel[rel["유독"]].sort_values("벗어남", ascending=False)
     odd_names = "·".join(odd["구"].head(3))
     if corr >= 0.4:
-        title22 = (f"정류장이 많은 구가 한산한 정류장도 많은 편이지만, {odd_names}는 그보다 더 많다" if len(odd)
-                   else "정류장이 많은 구일수록 한산한 정류장도 많은 편이다")
+        title22 = (f"정류장이 많은 구가 썰렁한 정류장도 많은 편이지만, {odd_names}는 그보다 더 많다" if len(odd)
+                   else "정류장이 많은 구일수록 썰렁한 정류장도 많은 편이다")
     else:
-        title22 = "정류장 수와 한산한 정류장 수는 뚜렷한 관계가 없다"
+        title22 = "정류장 수와 썰렁한 정류장 수는 뚜렷한 관계가 없다"
     section("02-2", title22,
-            "점 하나가 자치구 하나예요. 가로는 구의 전체 정류장 수, 세로는 한산한 정류장 수, 점선은 둘의 관계를 나타낸 추세선이에요. "
-            "점들이 추세선을 따라 오른쪽 위로 모이면 정류장이 많은 구일수록 한산한 정류장도 많다는 뜻이고, 흩어져 있으면 뚜렷한 관계가 없다는 뜻이에요. "
+            "점 하나가 자치구 하나예요. 가로는 구의 전체 정류장 수, 세로는 썰렁한 정류장 수, 점선은 둘의 관계를 나타낸 추세선이에요. "
+            "점들이 추세선을 따라 오른쪽 위로 모이면 정류장이 많은 구일수록 썰렁한 정류장도 많다는 뜻이고, 흩어져 있으면 뚜렷한 관계가 없다는 뜻이에요. "
             f"지금 상관계수는 {corr:.2f}로 관계가 {strength}예요. "
             f"추세선보다 유독 위에 있는 구는 {', '.join(odd['구']) if len(odd) else '없어요'}" + ("예요." if len(odd) else ""))
 
@@ -582,13 +582,13 @@ with tab1:
                     line=dict(color="white", width=2)),
         showlegend=False,
         customdata=rel[["추세"]].values,
-        hovertemplate="<b>%{text}</b><br>전체 %{x}곳 · 한산 %{y}곳<br>추세선대로라면 %{customdata[0]:.1f}곳<extra></extra>"))
+        hovertemplate="<b>%{text}</b><br>전체 %{x}곳 · 썰렁 %{y}곳<br>추세선대로라면 %{customdata[0]:.1f}곳<extra></extra>"))
     for nm, colr in ((f"추세선보다 유독 많은 구 ({len(odd)}곳)", ORANGE), ("다른 구", "#9aa4b2")):
         fig_r.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name=nm,
                                    marker=dict(size=12, color=colr, line=dict(color="white", width=2))))
     fig_r.update_layout(height=520, margin=dict(l=0, r=10, t=40, b=0),
                         xaxis=dict(title="구의 전체 버스 정류장 수 (곳)", range=[xmin_r, xmax_r]),
-                        yaxis=dict(title="구의 한산한 정류장 수 (곳)", range=[-3, ymax_r]),
+                        yaxis=dict(title="구의 썰렁한 정류장 수 (곳)", range=[-3, ymax_r]),
                         legend=dict(orientation="h", y=1.08, x=0, traceorder="normal"))
     st.plotly_chart(fig_r, width="stretch", config=CHART_CFG)
     if pick_gu != "서울 전체":
@@ -660,18 +660,18 @@ with tab2:
     n_wd, n_all30, n_we = int(wd_tot.sum()), int(all_tot.sum()), int(we_tot.sum())
     hidden = int((we_tot & ~all_tot).sum())
     section("03-2", "이런 정류장은 얼마나 될까: 평일과 주말을 나눠 세면 달라진다",
-            f"같은 기준(하루 {ghost_max}명 이하)인데 어느 날로 세느냐에 따라 한산한 정류장 수가 달라요. "
+            f"같은 기준(하루 {ghost_max}명 이하)인데 어느 날로 세느냐에 따라 썰렁한 정류장 수가 달라요. "
             f"평일로 세면 {n_wd:,}곳, 주말·공휴일로 세면 {n_we:,}곳이에요. "
-            f"주말엔 한산한데 30일 평균으로는 잡히지 않는 정류장이 <b>{hidden:,}곳</b>이에요. "
+            f"주말엔 썰렁한데 30일 평균으로는 잡히지 않는 정류장이 <b>{hidden:,}곳</b>이에요. "
             "그래서 아래에서는 평일과 주말을 나눠 유형을 만들었어요.")
     labels0 = ["평일만 보면", "30일 평균으로 보면", "주말·공휴일만 보면"]
     vals0 = [n_wd, n_all30, n_we]
     fig0 = go.Figure(go.Bar(
         x=labels0, y=vals0, marker=dict(color=["#9aa4b2", BLUE, AQUA], line=dict(width=0)),
         text=[f"{v:,}곳" for v in vals0], textposition="outside", textfont=dict(size=14, color=INK), cliponaxis=False,
-        hovertemplate="%{x}<br>한산한 정류장 %{y:,}곳<extra></extra>"))
+        hovertemplate="%{x}<br>썰렁한 정류장 %{y:,}곳<extra></extra>"))
     fig0.update_layout(height=340, showlegend=False, bargap=0.45, margin=dict(l=0, r=10, t=30, b=0),
-                       yaxis=dict(title=f"한산한 정류장 수 (하루 {ghost_max}명 이하, 곳)", range=[0, max(vals0 + [1]) * 1.2]),
+                       yaxis=dict(title=f"썰렁한 정류장 수 (하루 {ghost_max}명 이하, 곳)", range=[0, max(vals0 + [1]) * 1.2]),
                        xaxis=dict(title=None))
     st.plotly_chart(fig0, width="stretch", config=CHART_CFG)
     st.markdown('<p class="foot">평일 19일, 주말·공휴일 11일(10/3, 10/5 대체공휴일, 10/9 포함), 30일 평균은 둘을 합친 값이에요. '
@@ -679,7 +679,7 @@ with tab2:
 
     cnt = typed["유형"].value_counts().reindex(TYPE_ORDER, fill_value=0)
     biggest = cnt.idxmax() if cnt.sum() else TYPE_ORDER[0]
-    section("03-3", "한산한 정류장이라고 다 같은 이유로 비지는 않는다",
+    section("03-3", "썰렁한 정류장이라고 다 같은 이유로 비지는 않는다",
             f"평일과 주말을 따로 보면 이유가 보여요. 평일 또는 주말 하루 {ghost_max}명 이하인 정류장 {int(cnt.sum()):,}곳 중 "
             f"가장 많은 유형은 <b>{biggest}</b>({cnt[biggest]:,}곳)이에요.")
 
@@ -726,16 +726,16 @@ with tab2:
     v_share = v_n / n_ghost * 100 if n_ghost else 0
     if village == "빼고 보기":
         sub4 = ("지금은 위쪽 조건에서 마을버스만 서는 정류장을 뺐어요. '포함'으로 바꾸면 그 정류장들이 다시 들어와요. "
-                f"남은 한산한 정류장은 {n_ghost:,}곳이에요.")
+                f"남은 썰렁한 정류장은 {n_ghost:,}곳이에요.")
     else:
-        sub4 = (f"{where} 한산한 정류장 {n_ghost:,}곳 중 <b>{v_n:,}곳({v_share:.0f}%)</b>은 마을버스만 서는 정류장이에요. "
-                "원은 한산한 정류장이 어떤 종류로 나뉘는지, 오른쪽 글은 그 종류 정류장 중 몇 %가 한산한 정류장인지예요. "
-                "일반 버스가 하나라도 서는 정류장은 한산해지는 일이 드물어요.")
-    section("03-4", "한산한 정류장은 대부분 마을버스 정류장이다" if village == "포함" and v_share >= 50
-            else "어떤 버스가 서는 정류장이 한산할까", sub4)
+        sub4 = (f"{where} 썰렁한 정류장 {n_ghost:,}곳 중 <b>{v_n:,}곳({v_share:.0f}%)</b>은 마을버스만 서는 정류장이에요. "
+                "원은 썰렁한 정류장이 어떤 종류로 나뉘는지, 오른쪽 글은 그 종류 정류장 중 몇 %가 썰렁한 정류장인지예요. "
+                "일반 버스가 하나라도 서는 정류장은 썰렁해지는 일이 드물어요.")
+    section("03-4", "썰렁한 정류장은 대부분 마을버스 정류장이다" if village == "포함" and v_share >= 50
+            else "어떤 버스가 서는 정류장이 썰렁할까", sub4)
     vk = vk[vk["유령"] > 0]
     if len(vk) == 0:
-        st.info("지금 조건에서는 한산한 정류장이 없어요.")
+        st.info("지금 조건에서는 썰렁한 정류장이 없어요.")
     else:
         pie_col, txt_col = st.columns([1.1, 1])
         pie_colors = {VILLAGE_ORDER[0]: BLUE, VILLAGE_ORDER[1]: "#c9ced6", VILLAGE_ORDER[2]: "#9aa4b2", "노선 정보 없음": "#e3e7ee"}
@@ -743,7 +743,7 @@ with tab2:
             labels=vk.index, values=vk["유령"], hole=0.58, sort=False, direction="clockwise", rotation=0,
             marker=dict(colors=[pie_colors[k] for k in vk.index], line=dict(color="white", width=3)),
             texttemplate="%{value:,}곳", textposition="outside", textfont=dict(size=14, color=INK),
-            hovertemplate="<b>%{label}</b><br>한산 %{value:,}곳 (%{percent})<extra></extra>"))
+            hovertemplate="<b>%{label}</b><br>썰렁 %{value:,}곳 (%{percent})<extra></extra>"))
         top = vk["유령"].idxmax()
         fig_v.add_annotation(text=f"<b>{vk.loc[top, '유령'] / vk['유령'].sum() * 100:.0f}%</b><br>"
                                   f"<span style='font-size:13px'>{top.replace(' 서는 정류장', '')}</span>",
@@ -754,9 +754,9 @@ with tab2:
         # 파이는 '유령 중 몫'만 보여 주므로, '그 종류 정류장 중 몇 %가 유령인지'는 옆에 글로 붙인다
         rows = "".join(
             f'<div class="vrow"><i style="background:{pie_colors[k]}"></i><div><b>{k}</b><br>'
-            f'전체 {t:,}곳 중 {g:,}곳이 한산 <span class="pct">({r:.1f}%)</span></div></div>'
+            f'전체 {t:,}곳 중 {g:,}곳이 썰렁 <span class="pct">({r:.1f}%)</span></div></div>'
             for k, t, g, r in zip(vk.index, vk["전체"], vk["유령"], vk["비율"]))
-        txt_col.markdown(f'<div class="vbox"><div class="vh">그 종류 정류장 중 한산한 곳은 몇 %일까?</div>{rows}</div>',
+        txt_col.markdown(f'<div class="vbox"><div class="vh">그 종류 정류장 중 썰렁한 곳은 몇 %일까?</div>{rows}</div>',
                          unsafe_allow_html=True)
     st.markdown('<p class="foot">마을버스는 구 이름으로 시작하는 노선(예: 종로13, 강서05)으로 나눴어요. '
                 '마을버스도 교통카드로 타면 같은 승하차 자료에 잡혀요.</p>', unsafe_allow_html=True)
@@ -806,18 +806,18 @@ with tab3:
     near_all = int((_w["모든노선대안_m"] / WALK_M_PER_MIN <= walk_max).sum())
     multi_note = (f"노선이 2개 이상 서는 곳은 {n_multi:,}곳이에요. 모든 노선에서 대안이 가까워야 한다고 봐도 {near_all:,}곳"
                   f"(한 노선 기준 {near_one:,}곳)이라 {'결과가 그대로예요.' if near_all == near_one else '조금 달라져요.'}")
-    section("04", f"한산한 정류장 {len(walk):,}곳 중 {in_near:,}곳은 걸어서 {walk_max}분 안에 같은 버스를 탈 수 있다",
+    section("04", f"썰렁한 정류장 {len(walk):,}곳 중 {in_near:,}곳은 걸어서 {walk_max}분 안에 같은 버스를 탈 수 있다",
             f"정류장을 합치거나 옮기면 같은 노선의 앞 또는 뒤 정류장까지 걸어가야 해요. 그 거리를 분당 {WALK_M_PER_MIN}m로 걸었을 때의 시간이에요. "
             f"파랑은 {walk_max}분 이내(합치거나 옮길 후보), 주황은 {walk_max}분 넘게 걸리는 곳(지켜야 할 정류장)이에요. "
             f"그중 {int(binned.iloc[0]):,}곳은 1분(80m) 안에 다른 정류장이 있어 사실상 겹쳐요. "
             + multi_note)
-    # ---- 펼치기: 한산한 정류장 하나를 골라 안내판 + 노선 선 그림으로 보기 ----
+    # ---- 펼치기: 썰렁한 정류장 하나를 골라 안내판 + 노선 선 그림으로 보기 ----
     with st.expander("🚏 정류장 하나를 골라 보기: 이 정류장을 합치거나 옮기면 어디까지 걸어야 할까? (눌러서 펼치기)"):
         ROUTES = load_routes()
         NB = load_neighbors()
         pick_list = ghosts.sort_values("승하차")
         if pick_list.empty:
-            st.info("지금 조건에는 한산한 정류장이 없어요.")
+            st.info("지금 조건에는 썰렁한 정류장이 없어요.")
         else:
             lbls = (pick_list["정류소명"] + " (" + pick_list["구"] + " · " + pick_list["ARS_ID"] + ")").tolist()
             default_card = next((i for i, t in enumerate(lbls) if t.startswith("형제봉입구")), 0)
@@ -849,7 +849,7 @@ with tab3:
             kind = "합치거나 옮길 후보" if row["대안가까움"] else "지켜야 할 정류장"
             st.markdown(f"""
 <div class="bis2">
-  <div class="brand">서울의 한산한 버스 정류장 · {row['구']}</div>
+  <div class="brand">서울의 썰렁한 버스 정류장 · {row['구']}</div>
   <div class="grid">
     <div class="box"><div class="lab">이 정류장<br>하루 승하차</div>
       <div class="big" style="color:{mc}">{main_rt}</div>
@@ -890,7 +890,7 @@ with tab3:
 <text x="150" y="105" font-size="16" text-anchor="middle" fill="#1f2733">{short(main['앞_이름'])}</text>
 <text x="150" y="126" font-size="13" text-anchor="middle" fill="#8a93a0">앞 정류장</text>
 <text x="450" y="112" font-size="18" text-anchor="middle" fill="#1d3f7a" font-weight="800">{short(row['정류소명'])}</text>
-<text x="450" y="134" font-size="13" text-anchor="middle" fill="#8a93a0">고른 한산한 정류장 · 하루 {row['승하차']:.1f}명</text>
+<text x="450" y="134" font-size="13" text-anchor="middle" fill="#8a93a0">고른 썰렁한 정류장 · 하루 {row['승하차']:.1f}명</text>
 <text x="750" y="105" font-size="16" text-anchor="middle" fill="#1f2733">{short(main['뒤_이름'])}</text>
 <text x="750" y="126" font-size="13" text-anchor="middle" fill="#8a93a0">뒤 정류장</text>
 </svg>"""
@@ -910,7 +910,7 @@ with tab3:
     fig4.add_trace(go.Bar(x=[None], y=[None], marker_color=ORANGE, name=f"지켜야 할 정류장 ({walk_max}분 넘음)"))
     fig4.data[0].showlegend = False
     fig4.update_layout(height=400, xaxis=dict(title="대안 정류장까지 걷는 시간", type="category"),
-                       yaxis=dict(title="한산한 정류장 수 (곳)", range=[0, max(1, binned.max()) * 1.2]), bargap=0.25)
+                       yaxis=dict(title="썰렁한 정류장 수 (곳)", range=[0, max(1, binned.max()) * 1.2]), bargap=0.25)
     st.plotly_chart(fig4, width="stretch", config=CHART_CFG)
 
     # ---- 04-2: 후보 주변에 학교·병원이 있나 ----
@@ -1037,14 +1037,14 @@ with tab3:
         "걷는시간_분": "대안까지 걷는 시간(분)", "대안": "가장 가까운 대안 정류장 (노선)", "노선종류": "서는 버스"}).round(1),
         hide_index=True, width="stretch", height=320)
 
-    # ---- 확인: 한산한 정류장은 정말 더 붙어 있나 ----
+    # ---- 확인: 썰렁한 정류장은 정말 더 붙어 있나 ----
     others = d[~d["유령"]]
     if len(ghosts) and len(others):
         a = (ghosts["걷는시간_분"] <= walk_max).mean() * 100
         b = (others["걷는시간_분"] <= walk_max).mean() * 100
-        section("05", "확인: 한산한 정류장은 다른 정류장보다 대안과 더 가까이 붙어 있을까?",
-                "서울 정류장은 원래 촘촘해요. 그래서 한산한 정류장만 보지 않고 일반 정류장과 나란히 비교해요. "
-                "한산한 정류장 대부분이 마을버스 정류장이라, 같은 종류끼리도 나눠서 비교했어요.")
+        section("05", "확인: 썰렁한 정류장은 다른 정류장보다 대안과 더 가까이 붙어 있을까?",
+                "서울 정류장은 원래 촘촘해요. 그래서 썰렁한 정류장만 보지 않고 일반 정류장과 나란히 비교해요. "
+                "썰렁한 정류장 대부분이 마을버스 정류장이라, 같은 종류끼리도 나눠서 비교했어요.")
         cmp_rows = []
         for k in (VILLAGE_ORDER[0], VILLAGE_ORDER[2]):
             gk_, ok_ = ghosts[ghosts["노선종류"] == k], others[others["노선종류"] == k]
@@ -1058,9 +1058,9 @@ with tab3:
         gn = [len(ghosts)] + [c[2] for c in cmp_rows]
         on = [len(others)] + [c[4] for c in cmp_rows]
         fig5 = go.Figure()
-        fig5.add_trace(go.Bar(name="한산한 정류장", x=cats, y=gv, marker_color=BLUE, customdata=gn,
+        fig5.add_trace(go.Bar(name="썰렁한 정류장", x=cats, y=gv, marker_color=BLUE, customdata=gn,
                               text=[f"{v:.1f}%" for v in gv], textposition="outside", cliponaxis=False,
-                              hovertemplate="%{x} · 한산 %{customdata:,}곳<br>%{y:.1f}%<extra></extra>"))
+                              hovertemplate="%{x} · 썰렁 %{customdata:,}곳<br>%{y:.1f}%<extra></extra>"))
         fig5.add_trace(go.Bar(name="일반 정류장", x=cats, y=ov, marker_color="#9aa4b2", customdata=on,
                               text=[f"{v:.1f}%" for v in ov], textposition="outside", cliponaxis=False,
                               hovertemplate="%{x} · 일반 %{customdata:,}곳<br>%{y:.1f}%<extra></extra>"))
@@ -1070,19 +1070,19 @@ with tab3:
         st.plotly_chart(fig5, width="stretch", config=CHART_CFG)
         flipped = [c for c in cmp_rows if c[1] <= c[3]]
         if a > b and flipped:
-            msg = (f"전체로 보면 한산한 정류장이 {a - b:.1f}%p 더 붙어 있어 보여요. 그런데 "
-                   f"<b>{flipped[0][0].replace(' 서는 정류장', '')}</b> 정류장끼리 비교하면 한산한 곳 {flipped[0][1]:.1f}%, "
-                   f"일반 {flipped[0][3]:.1f}%로 차이가 없거나 오히려 반대예요. 한산한 정류장이 특별히 붙어 있는 게 아니라, "
-                   "<b>한산한 정류장 대부분이 원래 촘촘한 마을버스 정류장</b>이라서 생긴 차이예요.")
+            msg = (f"전체로 보면 썰렁한 정류장이 {a - b:.1f}%p 더 붙어 있어 보여요. 그런데 "
+                   f"<b>{flipped[0][0].replace(' 서는 정류장', '')}</b> 정류장끼리 비교하면 썰렁한 곳 {flipped[0][1]:.1f}%, "
+                   f"일반 {flipped[0][3]:.1f}%로 차이가 없거나 오히려 반대예요. 썰렁한 정류장이 특별히 붙어 있는 게 아니라, "
+                   "<b>썰렁한 정류장 대부분이 원래 촘촘한 마을버스 정류장</b>이라서 생긴 차이예요.")
         elif a > b:
-            msg = f"한산한 정류장이 {a - b:.1f}%p 더 붙어 있고, 같은 종류끼리 비교해도 마찬가지예요."
+            msg = f"썰렁한 정류장이 {a - b:.1f}%p 더 붙어 있고, 같은 종류끼리 비교해도 마찬가지예요."
         else:
-            msg = "한산한 정류장이 특별히 더 붙어 있지는 않아요. 합치거나 옮기면 걷는 부담이 생길 수 있어요."
+            msg = "썰렁한 정류장이 특별히 더 붙어 있지는 않아요. 합치거나 옮기면 걷는 부담이 생길 수 있어요."
         st.markdown(f"""<div class="announce"><div class="ic">📢</div><div>
 <div class="hd">안내 말씀 드립니다</div>
-<div>걸어서 {walk_max}분 안에 대안 정류장이 있는 비율은 한산한 정류장 <span class="big">{a:.1f}%</span>,
-일반 정류장 <span class="big">{b:.1f}%</span>예요 (한산 {len(ghosts):,}곳, 일반 {len(others):,}곳).<br>{msg}<br>
-그래서 이 결과는 "한산하니까 없애도 된다"가 아니라, <b>대안이 가까운 곳부터 현장을 살펴보자</b>는 근거로만 써요.</div></div></div>""",
+<div>걸어서 {walk_max}분 안에 대안 정류장이 있는 비율은 썰렁한 정류장 <span class="big">{a:.1f}%</span>,
+일반 정류장 <span class="big">{b:.1f}%</span>예요 (썰렁 {len(ghosts):,}곳, 일반 {len(others):,}곳).<br>{msg}<br>
+그래서 이 결과는 "썰렁하니까 없애도 된다"가 아니라, <b>대안이 가까운 곳부터 현장을 살펴보자</b>는 근거로만 써요.</div></div></div>""",
                     unsafe_allow_html=True)
 
 # ======================= 탭 4: 데이터는 이렇게 =======================
@@ -1106,13 +1106,13 @@ with tab4:
  <div class="ar">→</div>
  <div class="st"><div class="k">기본 제외 후</div><div class="v">{n_base:,}<small>곳</small></div><div class="d">기점·종점, 회차지, 임시, 서울 밖{", 마을버스" if village == "빼고 보기" else ""} 빼기</div></div>
  <div class="ar">→</div>
- <div class="st hi"><div class="k">한산한 정류장</div><div class="v">{n_base_g:,}<small>곳</small></div><div class="d">{basis} 기준 하루 {ghost_max}명 이하 · 서울 전체</div></div>
+ <div class="st hi"><div class="k">썰렁한 정류장</div><div class="v">{n_base_g:,}<small>곳</small></div><div class="d">{basis} 기준 하루 {ghost_max}명 이하 · 서울 전체</div></div>
 </div>""", unsafe_allow_html=True)
     with st.expander("단계별 자세한 설명 (눌러서 펼치기)"):
         st.markdown("""
 1. 한 정류장에 여러 노선이 서서, 날짜와 정류장(표준버스정류장ID = NODE_ID)으로 승하차를 합쳤다. 승하차 줄의 99.6%가 노선 정보와 짝을 찾았다.
 2. 승하차 기록이 없는 날은 0명으로 채운 뒤 하루 평균을 냈다.
-3. 버스가 지나가기만 하는 '(가상)' 경로점 112개를 뺐다. 빼지 않으면 한산한 정류장 1~10위가 모두 '마포대교(가상)' 같은 점이었다.
+3. 버스가 지나가기만 하는 '(가상)' 경로점 112개를 뺐다. 빼지 않으면 썰렁한 정류장 1~10위가 모두 '마포대교(가상)' 같은 점이었다.
 4. 노선마다 정류장 순서대로 앞뒤 정류장까지 직선거리를 구하고, 노선이 여러 개면 가장 짧은 값을 썼다. 이 거리를 분당 80m로 나눠 걷는 시간으로 바꿨다.
 5. 기점·종점, 회차지·차고지, 임시 정류장, 서울 밖 구간은 기본으로 뺐다(아래에서 바꿀 수 있음).
 6. 노선 이름이 구 이름 + 숫자(종로13, 강서05)로 시작하면 마을버스로 보고, 정류장을 '마을버스만 / 둘 다 / 일반 버스만'으로 나눴다. 위쪽 조건의 '마을버스 정류장'과 03-4 그래프가 이 구분을 쓴다.
@@ -1139,7 +1139,7 @@ with tab4:
 - 거리는 직선거리라 실제로 걷는 길은 더 길 수 있다.
 - 이용이 적어도 병원, 복지관, 학교 앞처럼 꼭 필요한 정류장일 수 있다. 그래서 결론은 '없앨 정류장'이 아니라 '먼저 살펴볼 정류장'이다.
 - 한 달(2026년 10월) 자료라 계절에 따라 달라질 수 있다.
-- 한산 기준(기본 하루 승하차 20명)은 공식 기준이 아니라 이 프로젝트에서 정한 값이다.
+- 썰렁 기준(기본 하루 승하차 20명)은 공식 기준이 아니라 이 프로젝트에서 정한 값이다.
 - 대안 정류장이 가까운지와 주변 시설만 봤고, 정류장을 어디로 옮기면 좋을지(새 위치)는 정하지 못했다. 다음 단계로 남긴다.
 """)
     with st.container(key="chart_bar_exclude"):
@@ -1151,9 +1151,9 @@ with tab4:
     with st.expander("자세히 보기: 정류장 전체 산점도 (이용객 수 × 대안까지 걷는 시간)"):
         sc = d[d["걷는시간_분"].notna()].copy()
         sc["표시"] = sc["승하차"].clip(lower=0.1)
-        sc["그룹"] = sc["유령"].map({True: "한산한 정류장", False: "일반 정류장"})
+        sc["그룹"] = sc["유령"].map({True: "썰렁한 정류장", False: "일반 정류장"})
         fig5 = px.scatter(sc.sort_values("유령"), x="표시", y="걷는시간_분", color="그룹", log_x=True,
-                          color_discrete_map={"한산한 정류장": BLUE, "일반 정류장": GRAY}, hover_name="정류소명",
+                          color_discrete_map={"썰렁한 정류장": BLUE, "일반 정류장": GRAY}, hover_name="정류소명",
                           labels={"표시": f"하루 평균 승하차 (명, {basis}, 로그 눈금)", "걷는시간_분": "대안까지 걷는 시간 (분)"},
                           height=460)
         fig5.update_traces(marker=dict(size=6, opacity=0.7))
