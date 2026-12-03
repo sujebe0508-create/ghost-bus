@@ -395,8 +395,9 @@ a3 = f"합치거나 옮길 후보 <b>{n_cand:,}곳</b><br>지켜야 할 곳 <b c
 s3 = f"걸어서 {walk_max}분 안에 같은 버스를 탈 수 있으면 후보, 더 멀면 지켜야 할 곳이에요."
 if "학교_300m" in ghosts.columns and n_cand:
     _c = ghosts[ghosts["대안가까움"]]
-    _none = int(((_c["학교_300m"].fillna(0) == 0) & (_c["병원_300m"].fillna(0) == 0)).sum())
-    s3 += f" 후보 중 주변 300m에 학교·병원이 없는 <b>{_none:,}곳</b>부터 살펴봐요."
+    _none = int(((_c["학교_300m"].fillna(0) == 0) & (_c["병원_300m"].fillna(0) == 0)
+                 & (_c["대학_500m"].fillna(0) == 0 if "대학_500m" in _c else True)).sum())
+    s3 += f" 후보 중 주변에 학교·대학·병원이 없는 <b>{_none:,}곳</b>부터 살펴봐요."
 st.markdown(f"""<div class="sum">
  <div class="sum-h">한눈에 정리 <span>· 지금 고른 조건 기준 ({basis}, 하루 {ghost_max}명 이하, {walk_max}분)</span></div>
  <div class="sum-row">
@@ -905,9 +906,9 @@ with tab3:
     nb_best["대안"] = nb_best["이름"] + " (" + nb_best["노선"].str.strip() + ")"
     gl = gl.merge(nb_best[["NODE_ID", "대안"]], on="NODE_ID", how="left").sort_values("걷는시간_분", ascending=pick_grp != groups[1])
     st.markdown(f'<p class="foot">{pick_grp} · {len(gl):,}곳. 머리글을 누르면 정렬이 바뀌어요.</p>', unsafe_allow_html=True)
-    fac_cols = [c for c in ("학교_300m", "병원_300m", "고령비율") if c in gl.columns]
+    fac_cols = [c for c in ("학교_300m", "대학_500m", "병원_300m", "고령비율") if c in gl.columns]
     st.dataframe(gl[["정류소명", "ARS_ID", "구", "승하차", "걷는시간_분", "대안", "노선종류"] + fac_cols].rename(columns={
-        "학교_300m": "300m 안 학교", "병원_300m": "300m 안 병원", "고령비율": "구 65세 이상 비율(%)",
+        "학교_300m": "300m 안 초중고", "대학_500m": "500m 안 대학", "병원_300m": "300m 안 병원", "고령비율": "구 65세 이상 비율(%)",
         "정류소명": "정류장", "ARS_ID": "정류장 번호", "승하차": f"하루 승하차 ({basis})",
         "걷는시간_분": "대안까지 걷는 시간(분)", "대안": "가장 가까운 대안 정류장 (노선)", "노선종류": "서는 버스"}).round(1),
         hide_index=True, width="stretch", height=320)
@@ -915,12 +916,13 @@ with tab3:
     # ---- 04-2: 후보 주변에 학교·병원이 있나 ----
     if "학교_300m" in ghosts.columns:
         cg = ghosts[ghosts["대안가까움"]].copy()
-        sch, hos = cg["학교_300m"].fillna(0) > 0, cg["병원_300m"].fillna(0) > 0
+        sch = (cg["학교_300m"].fillna(0) > 0) | (cg.get("대학_500m", 0).fillna(0) > 0 if "대학_500m" in cg else False)
+        hos = cg["병원_300m"].fillna(0) > 0
         fac_order = ["학교·병원 둘 다 있음", "학교만 있음", "병원만 있음", "둘 다 없음"]
         fac_n = [int((sch & hos).sum()), int((sch & ~hos).sum()), int((~sch & hos).sum()), int((~sch & ~hos).sum())]
         old_gu = int((cg["고령비율"] >= ELDER_AVG).sum()) if "고령비율" in cg.columns else 0
-        section("04-2", f"후보 {len(cg):,}곳 중 {fac_n[3]:,}곳은 주변 300m에 학교도 병원도 없다",
-                "학교나 병원이 가까우면 학생, 환자, 어르신이 쓰는 정류장일 수 있어서 더 신중하게 봐야 해요. "
+        section("04-2", f"후보 {len(cg):,}곳 중 {fac_n[3]:,}곳은 주변에 학교도 병원도 없다",
+                "학교(초중고 300m, 대학 500m)나 병원(300m)이 가까우면 학생, 환자, 어르신이 쓰는 정류장일 수 있어서 더 신중하게 봐야 해요. "
                 "그래서 합치거나 옮길 후보를 주변 시설로 한 번 더 나눴어요. <b>둘 다 없는 곳부터</b> 현장을 살펴보면 돼요. "
                 f"후보 중 {old_gu:,}곳은 65세 이상 비율이 서울 평균({ELDER_AVG}%)보다 높은 구에 있어요.")
         fig_f = go.Figure(go.Bar(
@@ -932,7 +934,8 @@ with tab3:
                             xaxis=dict(title="합치거나 옮길 후보 수 (곳)", range=[0, max(1, max(fac_n)) * 1.25]),
                             yaxis=dict(title=None))
         st.plotly_chart(fig_f, width="stretch", config=CHART_CFG)
-        st.markdown('<p class="foot">학교는 서울 초·중·고등학교 1,313곳(전국초중등학교위치표준데이터), 병원은 병원급 이상 '
+        st.markdown('<p class="foot">학교는 서울 초·중·고등학교 1,313곳(전국초중등학교위치표준데이터)과 대학 캠퍼스 57곳(대학 주소를 '
+                    '카카오 주소 검색으로 좌표로 바꿈, 캠퍼스가 넓어 500m), 병원은 병원급 이상 '
                     '의료기관과 보건소 685곳(서울시 병의원 위치 정보)이에요. 동네 의원은 1만 곳이 넘어 거의 모든 정류장 근처에 '
                     '있어서 뺐어요. 300m는 걸어서 약 4분 거리예요.</p>', unsafe_allow_html=True)
 
@@ -992,7 +995,7 @@ with tab4:
 - 서울 열린데이터광장 **서울시 버스노선별 정류장별 승하차 인원 정보** (OA-12912), 2026년 10월. 10월 27일 자료가 없어 30일(평일 19일, 주말·공휴일 11일)
 - 서울 열린데이터광장 **서울시 버스 노선 정보 조회** (OA-1095)의 노선별 정류소 정보 파일(2026.11.02 기준): 노선별 정류장 순서와 좌표
 - 서울 자치구 경계: 통계청 2013 경계(github.com/southkorea/seoul-maps)
-- 공공데이터포털 **전국초중등학교위치표준데이터** (서울 초·중·고 1,313곳), 서울 열린데이터광장 **서울시 병의원 위치 정보** (병원급 이상과 보건소 685곳), **구별 65세 이상 인구** (2026년 3분기): 정류장 300m 안 시설과 구 고령 비율
+- 공공데이터포털 **전국초중등학교위치표준데이터** (서울 초·중·고 1,313곳), 대학 목록 주소를 카카오 주소 검색 API로 좌표로 바꾼 **서울 대학 캠퍼스 57곳**, 서울 열린데이터광장 **서울시 병의원 위치 정보** (병원급 이상과 보건소 685곳), **구별 65세 이상 인구** (2026년 3분기): 정류장 300m 안 시설과 구 고령 비율
 """)
     n_base, n_base_g = len(base), int(base["유령"].sum())
     st.markdown(f"""<div class="pipe-h">만든 순서</div>
