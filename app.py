@@ -367,14 +367,9 @@ hero_slot.markdown(f"""
   <rect x="0" y="166" width="150" height="6" rx="3" fill="#c9ced6"/>
 </svg></div>
  <div class="txt">
-  <span class="tag"><i></i>서울 버스 승하차 자료 · 2026년 10월 · 마을버스 {"포함" if village == "포함" else "뺌"}</span>
+  <span class="tag"><i></i>서울 버스 승하차 자료 · 2026년 10월 · 마을버스 {"포함" if village == "포함" else "뺌"} · 기준 하루 {ghost_max}명 이하</span>
   <h1>서울의 <em>썰렁한</em> 버스 정류장</h1>
   <div class="q2">이용객이 적은 정류장은 알맞은 자리에 있을까?</div>
-  <div class="def">📏 <b>썰렁한 정류장</b> = 하루 평균 승하차 <b>{ghost_max}명 이하</b>인 저이용 정류장
-   <span>승차 + 하차를 더한 수 · {basis} 날짜 기준 · 위쪽 조건 줄에서 바꿀 수 있어요</span>
-   <span class="off">⚠ 공식 기준이 아니라 이 프로젝트에서 정한 기준이에요 · 서울 정류장 중 이용이 가장 적은 <b>{base["유령"].mean()*100:.1f}%</b> (보통 정류장은 하루 <b>{int(round(base["승하차"].median())):,}명</b>)</span></div>
-  <p class="sub"><b>없앨 정류장 목록이 아니에요.</b> 합치거나 옮길 만한 곳과 지켜야 할 곳을 나눠,
-  <b>현장 조사 전에 1차로 걸러 내는</b> 데 써요.</p>
  </div>
  <div class="board">
   <div class="rh">썰렁한 정류장에 서는 버스 · {where}</div>
