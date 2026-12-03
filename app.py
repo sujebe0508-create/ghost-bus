@@ -902,6 +902,9 @@ with tab3:
     st.plotly_chart(fig4, width="stretch", config=CHART_CFG)
 
     # ---- 04-2: 후보 주변에 학교·병원이 있나 ----
+    if "학교_300m" not in ghosts.columns:
+        st.warning("04-2(주변 학교·대학·병원)는 stops_facility.csv 파일이 있어야 보여요. "
+                   "GitHub 저장소의 app.py와 같은 폴더에 stops_facility.csv, gu_elderly.csv, facilities.csv를 올려 주세요.")
     if "학교_300m" in ghosts.columns:
         cg = ghosts[ghosts["대안가까움"]].copy()
         sch = (cg["학교_300m"].fillna(0) > 0) | (cg.get("대학_500m", 0).fillna(0) > 0 if "대학_500m" in cg else False)
@@ -930,9 +933,18 @@ with tab3:
                                    + pool.get("대학_500m", 0)).sort_values(["_n", "승하차"], ascending=[False, True])
             else:
                 pool = pool.sort_values("승하차")
+            q = p2.text_input("정류장 이름으로 찾기", placeholder="예: 대동, 마곡, 평창", key="facpick_q").strip()
+            if q:
+                hit = pool[pool["정류소명"].str.contains(q, regex=False, na=False)]
+                if hit.empty:
+                    other = cg[cg["정류소명"].str.contains(q, regex=False, na=False)]
+                    p2.caption(f"'{q}'가 들어간 정류장이 이 그룹에 없어요."
+                               + (f" 다른 그룹에 {len(other)}곳 있어요. 위에서 그룹을 바꿔 보세요." if len(other) else
+                                  " 합치거나 옮길 후보 243곳 중에 없는 이름이에요."))
+                pool = hit
             if len(pool):
                 labels_p = (pool["정류소명"] + " (" + pool["구"] + ", 하루 " + pool["승하차"].round(1).astype(str) + "명)").tolist()
-                pick_i = p2.selectbox("정류장", range(len(pool)), format_func=lambda i: labels_p[i])
+                pick_i = p2.selectbox(f"정류장 ({len(pool):,}곳 · 칸에 글자를 쳐도 찾아져요)", range(len(pool)), format_func=lambda i: labels_p[i])
         if len(pool):
             row = pool.iloc[pick_i]
             FAC = load_facilities()
