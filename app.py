@@ -121,8 +121,10 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 .block-container {padding-top:2.2rem; max-width:1250px;}
 
 /* 머리말: 노선도 바탕 + 도착 안내판 */
-.hero {background:#f4f7fc; border:1px solid #dfe6f1; border-radius:18px; padding:26px 32px 14px 32px; margin:18px 0 6px 0;}
-.hero .top {display:flex; gap:28px; align-items:stretch;}
+.hero {background:#f4f7fc; border:1px solid #dfe6f1; border-radius:18px; padding:26px 32px 26px 28px; margin:18px 0 6px 0;}
+.hero .top {display:flex; gap:24px; align-items:center;}
+.hero .stopimg {flex:none;}
+@media (max-width: 900px) {.hero .stopimg {display:none;}}
 .hero .txt {flex:1.55; min-width:0;}
 .hero .tag {display:inline-flex; gap:8px; align-items:center; font-size:0.82rem; font-weight:800; color:#1d3f7a; letter-spacing:0.03em;}
 .hero .tag i {width:10px; height:10px; border-radius:50%; background:#ffc93c; display:inline-block;}
@@ -324,26 +326,20 @@ where = "서울" if pick_gu == "서울 전체" else pick_gu
 # ---------------- 머리말 채우기 ----------------
 gk = ghosts["노선종류"].value_counts()
 hv, hg, hb = (int(gk.get(k, 0)) for k in VILLAGE_ORDER)
-stops_x = [80, 300, 520, 740, 960]
-def bus_keyframes(stops, start=-90, end=1190, speed=115, pause=0.8):
-    """버스가 왼쪽에서 들어와 정류장마다 잠깐 서고 오른쪽으로 나가는 CSS 키프레임."""
-    pts, t = [(0.0, start)], 0.0
-    x = start
-    for sx in stops:
-        t += (sx - 35 - x) / speed
-        x = sx - 35
-        pts += [(t, x), (t + pause, x)]
-        t += pause
-    t += (end - x) / speed
-    pts.append((t, end))
-    frames = " ".join(f"{tt / t * 100:.2f}% {{transform:translateX({xx:.0f}px)}}" for tt, xx in pts)
-    return f"@keyframes busdrive {{{frames}}}", t
-
-
-BUS_KF, BUS_SEC = bus_keyframes(stops_x)
-circles = "".join(f'<circle cx="{x}" cy="40" r="10" fill="#fff" stroke="#3767B0" stroke-width="4"/>' for x in stops_x)
 hero_slot.markdown(f"""
 <div class="hero"><div class="top">
+ <div class="stopimg" aria-hidden="true"><svg viewBox="0 0 150 190" width="130" height="165">
+  <rect x="10" y="40" width="96" height="8" rx="3" fill="#1d3f7a"/>
+  <rect x="16" y="48" width="6" height="118" fill="#9aa4b2"/><rect x="94" y="48" width="6" height="118" fill="#9aa4b2"/>
+  <rect x="24" y="56" width="68" height="62" rx="4" fill="#dfe9f7" stroke="#b9c8de" stroke-width="2"/>
+  <rect x="28" y="124" width="60" height="7" rx="3" fill="#56657A"/>
+  <rect x="32" y="131" width="4" height="22" fill="#56657A"/><rect x="80" y="131" width="4" height="22" fill="#56657A"/>
+  <rect x="124" y="58" width="5" height="110" fill="#9aa4b2"/>
+  <rect x="110" y="22" width="34" height="40" rx="6" fill="#ffc93c"/>
+  <rect x="116" y="29" width="22" height="13" rx="3" fill="#1d3f7a"/>
+  <circle cx="121" cy="47" r="3" fill="#1d3f7a"/><circle cx="133" cy="47" r="3" fill="#1d3f7a"/>
+  <rect x="0" y="166" width="150" height="6" rx="3" fill="#c9ced6"/>
+</svg></div>
  <div class="txt">
   <span class="tag"><i></i>서울 버스 승하차 자료 · 2026년 10월 · 마을버스 {"포함" if village == "포함" else "뺌"}</span>
   <h1>서울의 <em>한산한</em> 버스 정류장</h1>
@@ -361,25 +357,7 @@ hero_slot.markdown(f"""
   <div class="next">다음 승객 … <b>도착 예정 없음</b></div>
  </div>
 </div>
-<svg class="line" viewBox="0 0 1176 92" role="img" aria-label="{where} 정류장 {n_all:,}곳 중 {n_ghost:,}곳은 하루 {ghost_max}명도 안 타요">
- <line x1="10" y1="40" x2="1166" y2="40" stroke="#3767B0" stroke-width="8" stroke-linecap="round"/>
- {circles}
- <circle cx="630" cy="40" r="19" fill="#f4f7fc" stroke="#9aa4b2" stroke-width="3" stroke-dasharray="5 4"/>
- <g class="ghost"><path d="M621 46 q0 -16 9 -16 q9 0 9 16 v10 l-3 -3 l-3 3 l-3 -3 l-3 3 l-3 -3 l-3 3 z" fill="#fff" stroke="#1d3f7a" stroke-width="1.6"/>
- <circle cx="626.5" cy="42" r="1.7" fill="#1d3f7a"/><circle cx="633.5" cy="42" r="1.7" fill="#1d3f7a"/></g>
- <text x="630" y="82" font-size="15" font-weight="800" text-anchor="middle" fill="#1d3f7a">{where} 정류장 {n_all:,}곳 중 {n_ghost:,}곳은 하루 {ghost_max}명도 안 타요</text>
- <g transform="translate(0 16)"><g class="bus">
-  <rect x="0" y="4" width="70" height="34" rx="8" fill="#1d3f7a"/><rect x="8" y="10" width="12" height="11" rx="2" fill="#dff0ff"/><rect x="24" y="10" width="12" height="11" rx="2" fill="#dff0ff"/><rect x="40" y="10" width="12" height="11" rx="2" fill="#dff0ff"/><rect x="56" y="10" width="8" height="22" rx="2" fill="#dff0ff"/>
-  <circle cx="16" cy="40" r="6" fill="#1f2733"/><circle cx="54" cy="40" r="6" fill="#1f2733"/>
- </g></g>
-</svg></div>
-<style>
-{BUS_KF}
-@keyframes ghostfloat {{0%,100% {{transform:translateY(0)}} 50% {{transform:translateY(-5px)}}}}
-.hero .bus {{animation:busdrive {BUS_SEC:.1f}s linear infinite;}}
-.hero .ghost {{animation:ghostfloat 2.4s ease-in-out infinite;}}
-@media (prefers-reduced-motion: reduce) {{.hero .bus, .hero .ghost {{animation:none;}} .hero .bus {{transform:translateX(1025px);}}}}
-</style>""", unsafe_allow_html=True)
+</div>""", unsafe_allow_html=True)
 
 # ---------------- 전광판 + 흐르는 글자 ----------------
 pct = f"{n_ghost / n_all * 100:.1f}" if n_all else "0"
