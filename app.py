@@ -352,7 +352,7 @@ hero_slot.markdown(f"""
   <h1>서울의 <em>한산한</em> 버스 정류장</h1>
   <div class="q2">이용객이 적은 정류장은 알맞은 자리에 있을까?</div>
   <div class="def">📏 <b>한산한 정류장</b> = 하루 평균 타고 내리는 사람(승차 + 하차)이 <b>{ghost_max}명 이하</b>인 정류장
-   <span>{basis} 날짜 기준 · 발표에서 쓴 별명 '유령 정류장'과 같은 뜻</span></div>
+   <span>{basis} 날짜 기준 · 위쪽 조건 줄에서 바꿀 수 있어요</span></div>
   <p class="sub"><b>없앨 정류장 목록이 아니에요.</b> 이용객이 적어도 꼭 필요한 정류장일 수 있어서,
   합치거나 옮길 만한 곳과 지켜야 할 곳을 나눠 <b>현장 조사 전에 1차로 걸러 내는</b> 데 써요.</p>
  </div>
@@ -361,7 +361,7 @@ hero_slot.markdown(f"""
   <div class="row"><span class="chip" style="background:#3767B0">마을</span><span>한산 <b>{hv:,}곳</b> · 마을버스만 서는 정류장</span></div>
   <div class="row"><span class="chip" style="background:#56657A">일반</span><span>한산 <b>{hb:,}곳</b> · 일반 버스만 서는 정류장</span></div>
   <div class="row"><span class="chip" style="background:#9aa4b2">함께</span><span>한산 <b>{hg:,}곳</b> · 둘 다 서는 정류장</span></div>
-  <div class="next">다음 승객 … <b>도착 예정 없음</b></div>
+  <div class="next">이용객이 적다는 뜻일 뿐, <b>필요 없다는 뜻은 아니에요</b></div>
  </div>
 </div>
 </div>""", unsafe_allow_html=True)
@@ -377,7 +377,7 @@ st.markdown(f"""
 </div>""", unsafe_allow_html=True)
 low5 = d.nsmallest(5, "승하차")
 items = " &nbsp;·&nbsp; ".join(f"<b>{r.정류소명}</b>({r.구}) 하루 {r.승하차:.1f}명" for r in low5.itertuples())
-st.markdown(f'<div class="ticker"><span class="run">이번 정류장은 … 아무도 기다리지 않는 정류장입니다 ▶ {items}</span></div>',
+st.markdown(f'<div class="ticker"><span class="run">이번 정류장은 … 이용객이 적은 정류장입니다 ▶ {items}</span></div>',
             unsafe_allow_html=True)
 
 # ---------------- 한눈에 정리: 세 질문과 답 ----------------
@@ -779,12 +779,18 @@ with tab3:
     binned = pd.cut(walk, edges, labels=labels, include_lowest=True).value_counts().reindex(labels, fill_value=0)
     upper = [edges[i + 1] for i in range(len(labels))]
     in_near = int(sum(v for v, u in zip(binned.values, upper) if u <= walk_max))
+    # 노선이 여러 개 서는 정류장: 기준을 '모든 노선'으로 바꿔도 결과가 달라지는지 바로 보여 준다
+    _w = ghosts.dropna(subset=["걷는시간_분"])
+    n_multi = int((_w["노선수"] > 1).sum()) if "노선수" in _w else 0
+    near_one = int((_w["앞뒤최소거리_m"] / WALK_M_PER_MIN <= walk_max).sum())
+    near_all = int((_w["모든노선대안_m"] / WALK_M_PER_MIN <= walk_max).sum())
+    multi_note = (f"노선이 2개 이상 서는 곳은 {n_multi:,}곳이에요. 모든 노선에서 대안이 가까워야 한다고 봐도 {near_all:,}곳"
+                  f"(한 노선 기준 {near_one:,}곳)이라 {'결과가 그대로예요.' if near_all == near_one else '조금 달라져요.'}")
     section("04", f"한산한 정류장 {len(walk):,}곳 중 {in_near:,}곳은 걸어서 {walk_max}분 안에 같은 버스를 탈 수 있다",
             f"정류장을 합치거나 옮기면 같은 노선의 앞 또는 뒤 정류장까지 걸어가야 해요. 그 거리를 분당 {WALK_M_PER_MIN}m로 걸었을 때의 시간이에요. "
             f"파랑은 {walk_max}분 이내(합치거나 옮길 후보), 주황은 {walk_max}분 넘게 걸리는 곳(지켜야 할 정류장)이에요. "
             f"그중 {int(binned.iloc[0]):,}곳은 1분(80m) 안에 다른 정류장이 있어 사실상 겹쳐요. "
-            + ("지금은 '모든 노선에서 가까워야' 기준이라, 이 정류장을 지나는 모든 노선에서 대안이 가까운지 봐요."
-               if alt_rule == "모든 노선에서 가까워야" else ""))
+            + multi_note)
     # ---- 펼치기: 한산한 정류장 하나를 골라 안내판 + 노선 선 그림으로 보기 ----
     with st.expander("🚏 정류장 하나를 골라 보기: 이 정류장을 합치거나 옮기면 어디까지 걸어야 할까? (눌러서 펼치기)"):
         ROUTES = load_routes()
@@ -1030,6 +1036,7 @@ with tab4:
 - 거리는 직선거리라 실제로 걷는 길은 더 길 수 있다.
 - 이용이 적어도 병원, 복지관, 학교 앞처럼 꼭 필요한 정류장일 수 있다. 그래서 결론은 '없앨 정류장'이 아니라 '먼저 살펴볼 정류장'이다.
 - 한 달(2026년 10월) 자료라 계절에 따라 달라질 수 있다.
+- 대안 정류장이 가까운지와 주변 시설만 봤고, 정류장을 어디로 옮기면 좋을지(새 위치)는 정하지 못했다. 다음 단계로 남긴다.
 """)
     with st.container(key="chart_bar_exclude"):
         bar_title("제외 기준 (바꾸면 모든 그래프가 다시 계산돼요)")
