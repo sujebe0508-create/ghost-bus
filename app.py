@@ -141,6 +141,7 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 .hero .q2 {font-size:1.15rem; font-weight:800; color:#1f2733; margin:0 0 10px 0;}
 .hero .def {display:inline-block; background:#fff; border:2px solid #ffc93c; border-radius:10px; padding:7px 12px; font-size:0.95rem; color:#1f2733; margin-bottom:10px;}
 .hero .def b {color:#1d3f7a;} .hero .def span {display:block; color:#8a93a0; font-size:0.8rem; margin-top:2px;}
+.hero .def span.off {color:#8a5a00; margin-top:4px;} .hero .def span.off b {color:#c0392b;}
 .hero .board {flex:0 0 300px; background:#fff; border:1px solid #dfe6f1; border-radius:14px; padding:16px 20px; display:flex; flex-direction:column; gap:9px; justify-content:center;}
 .hero .board .rh {font-size:0.8rem; font-weight:800; color:#5b6573;}
 .hero .board .row {display:flex; align-items:center; gap:12px; font-size:0.93rem; color:#5b6573;}
@@ -240,6 +241,16 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 .pipe .d {font-size:0.78rem; color:#5b6573; line-height:1.45;}
 .pipe .hi .k, .pipe .hi .d {color:#c9d6ee;} .pipe .hi .v {color:#ffc93c;}
 .pipe .ar {align-self:center; color:#9aa4b2; font-weight:900;}
+.why {background:#f4f7fc; border:1px solid #dfe6f1; border-radius:12px; padding:14px 16px; margin-bottom:14px;}
+.why .lead {font-size:0.95rem; color:#1f2733; line-height:1.7; word-break:keep-all;}
+.why .lead b {color:#1d3f7a;} .why .lead b.big {font-size:1.25rem; color:#E2972A;}
+.why .thrs {display:flex; gap:8px; margin:12px 0 8px 0; flex-wrap:wrap;}
+.why .thr {flex:1; min-width:90px; background:#fff; border:1px solid #dfe6f1; border-radius:10px; padding:8px 10px; text-align:center;}
+.why .thr .n {font-size:0.8rem; font-weight:800; color:#5b6573;}
+.why .thr .c {font-size:1.4rem; font-weight:900; color:#1d3f7a;} .why .thr .c small {font-size:0.75rem; margin-left:2px;}
+.why .thr .p {font-size:0.78rem; color:#8a93a0;}
+.why .thr.on {background:#1d3f7a; border-color:#1d3f7a;} .why .thr.on .n,.why .thr.on .p {color:#c9d6ee;} .why .thr.on .c {color:#ffc93c;}
+.why .tail {font-size:0.8rem; color:#5b6573;}
 .vbox {background:#f4f6fa; border-radius:12px; padding:18px 20px; margin-top:30px;}
 .vbox .vh {font-weight:800; color:#1d3f7a; margin-bottom:12px;}
 .vrow {display:flex; gap:12px; align-items:flex-start; margin:12px 0; font-size:0.95rem; color:#5b6573; line-height:1.5;}
@@ -360,7 +371,8 @@ hero_slot.markdown(f"""
   <h1>서울의 <em>한산한</em> 버스 정류장</h1>
   <div class="q2">이용객이 적은 정류장은 알맞은 자리에 있을까?</div>
   <div class="def">📏 <b>한산한 정류장</b> = 하루 평균 승하차 <b>{ghost_max}명 이하</b>
-   <span>승차 + 하차를 더한 수 · {basis} 날짜 기준 · 위쪽 조건 줄에서 바꿀 수 있어요</span></div>
+   <span>승차 + 하차를 더한 수 · {basis} 날짜 기준 · 위쪽 조건 줄에서 바꿀 수 있어요</span>
+   <span class="off">⚠ 공식 기준이 아니라 이 프로젝트에서 정한 기준이에요 · 서울 정류장 중 이용이 가장 적은 <b>{base["유령"].mean()*100:.1f}%</b> (보통 정류장은 하루 <b>{int(round(base["승하차"].median())):,}명</b>)</span></div>
   <p class="sub"><b>없앨 정류장 목록이 아니에요.</b> 합치거나 옮길 만한 곳과 지켜야 할 곳을 나눠,
   <b>현장 조사 전에 1차로 걸러 내는</b> 데 써요.</p>
  </div>
@@ -1099,19 +1111,35 @@ with tab4:
     with st.expander("단계별 자세한 설명 (눌러서 펼치기)"):
         st.markdown("""
 1. 한 정류장에 여러 노선이 서서, 날짜와 정류장(표준버스정류장ID = NODE_ID)으로 승하차를 합쳤다. 승하차 줄의 99.6%가 노선 정보와 짝을 찾았다.
-2. 아무도 안 탄 날은 기록이 없어서 0으로 채운 뒤 하루 평균을 냈다.
+2. 승하차 기록이 없는 날은 0명으로 채운 뒤 하루 평균을 냈다.
 3. 버스가 지나가기만 하는 '(가상)' 경로점 112개를 뺐다. 빼지 않으면 한산한 정류장 1~10위가 모두 '마포대교(가상)' 같은 점이었다.
 4. 노선마다 정류장 순서대로 앞뒤 정류장까지 직선거리를 구하고, 노선이 여러 개면 가장 짧은 값을 썼다. 이 거리를 분당 80m로 나눠 걷는 시간으로 바꿨다.
 5. 기점·종점, 회차지·차고지, 임시 정류장, 서울 밖 구간은 기본으로 뺐다(아래에서 바꿀 수 있음).
 6. 노선 이름이 구 이름 + 숫자(종로13, 강서05)로 시작하면 마을버스로 보고, 정류장을 '마을버스만 / 둘 다 / 일반 버스만'으로 나눴다. 위쪽 조건의 '마을버스 정류장'과 03-4 그래프가 이 구분을 쓴다.
 7. 노선이 여러 개 서는 정류장은 노선마다 앞뒤 정류장 거리가 다르다. 기본은 가장 가까운 노선의 값이고, 위쪽 조건의 '대안 기준'에서 '모든 노선에서 가까워야'를 고르면 노선마다 구한 거리 중 가장 먼 값을 쓴다.
 """)
+    # 왜 20명인가: 기준별로 몇 곳이 들어오는지
+    med = base["승하차"].median()
+    rows = [(n, int((base["승하차"] <= n).sum()), (base["승하차"] <= n).mean()*100) for n in [5, 10, 20, 30, 50, 100]]
+    cells = "".join(
+        f'<div class="thr{" on" if n == ghost_max else ""}"><div class="n">{n}명 이하</div>'
+        f'<div class="c">{c:,}<small>곳</small></div><div class="p">하위 {p:.1f}%</div></div>' for n, c, p in rows)
+    st.markdown(f"""<div class="pipe-h">왜 {ghost_max}명인가</div>
+<div class="why">
+ <div class="lead">이 기준은 <b>정부나 서울시가 정한 기준이 아니에요.</b> 이 프로젝트에서 정했어요.<br>
+ 서울 정류장의 하루 승하차는 가운데 값(중앙값)이 <b class="big">{med:,.0f}명</b>이에요.
+ {ghost_max}명은 그 <b class="big">{ghost_max/med*100:.0f}%</b> 정도라, 아주 아래쪽 정류장만 골라져요.</div>
+ <div class="thrs">{cells}</div>
+ <div class="tail">기준을 바꾸면 개수가 크게 달라져요. 그래서 위쪽 조건 줄에서 5명~100명으로 바꿔 볼 수 있게 했어요. (기본 제외 후 {len(base):,}곳 기준)</div>
+</div>""", unsafe_allow_html=True)
+
     st.markdown("""
 **한계**
 - 내릴 때 카드를 찍지 않는 사람이 있어 하차는 실제보다 적게 잡힐 수 있다.
 - 거리는 직선거리라 실제로 걷는 길은 더 길 수 있다.
 - 이용이 적어도 병원, 복지관, 학교 앞처럼 꼭 필요한 정류장일 수 있다. 그래서 결론은 '없앨 정류장'이 아니라 '먼저 살펴볼 정류장'이다.
 - 한 달(2026년 10월) 자료라 계절에 따라 달라질 수 있다.
+- 한산 기준(기본 하루 승하차 20명)은 공식 기준이 아니라 이 프로젝트에서 정한 값이다.
 - 대안 정류장이 가까운지와 주변 시설만 봤고, 정류장을 어디로 옮기면 좋을지(새 위치)는 정하지 못했다. 다음 단계로 남긴다.
 """)
     with st.container(key="chart_bar_exclude"):
