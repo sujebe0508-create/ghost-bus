@@ -83,6 +83,11 @@ def load_neighbors():
 
 
 @st.cache_data
+def load_facilities():
+    return pd.read_csv("facilities.csv")
+
+
+@st.cache_data
 def load_routes():
     r = pd.read_csv("stop_routes.csv", dtype=str)
     return dict(zip(r["NODE_ID"], r["노선목록"].str.split("|")))
@@ -259,6 +264,8 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 .fac2 .v {font-size:2.4rem; font-weight:900; color:#1d3f7a; margin:2px 0;} .fac2 .fc.o .v {color:#C77C12;}
 .fac2 .v small {font-size:1rem; margin-left:3px;}
 .fac2 .d {color:#5b6573; font-size:0.92rem; line-height:1.6;}
+.faclist {margin:0; padding-left:18px; color:#1f2733; font-size:0.93rem; line-height:1.8;}
+.faclist span {color:#8a93a0; font-size:0.82rem;}
 .foot {color:#8a93a0; font-size:0.8rem; margin-top:-4px;}
 </style>
 """, unsafe_allow_html=True)
@@ -912,6 +919,62 @@ with tab3:
  <div class="fc o"><div class="k">신중하게 볼 곳</div><div class="v">{fac_n[0] + fac_n[1] + fac_n[2]:,}<small>곳</small></div>
   <div class="d">대안은 가깝지만 주변에 시설이 있어요.<br>학교·대학만 {fac_n[1]:,}곳 · 병원만 {fac_n[2]:,}곳 · 둘 다 {fac_n[0]:,}곳</div></div>
 </div>""", unsafe_allow_html=True)
+        # ---- 정류장 하나를 골라 주변 시설을 지도로 확인 ----
+        with st.container(key="chart_bar_facpick"):
+            bar_title("정류장 하나를 골라 주변 시설 보기")
+            p1, p2 = st.columns([1.2, 2.8])
+            fac_kind = p1.radio("어떤 후보?", ["신중하게 볼 곳", "먼저 살펴볼 곳"], horizontal=False)
+            pool = cg[(sch | hos)] if fac_kind == "신중하게 볼 곳" else cg[~(sch | hos)]
+            if fac_kind == "신중하게 볼 곳":  # 시설이 많이 모인 곳부터 보여 준다
+                pool = pool.assign(_n=pool["학교_300m"].fillna(0) + pool["병원_300m"].fillna(0)
+                                   + pool.get("대학_500m", 0)).sort_values(["_n", "승하차"], ascending=[False, True])
+            else:
+                pool = pool.sort_values("승하차")
+            if len(pool):
+                labels_p = (pool["정류소명"] + " (" + pool["구"] + ", 하루 " + pool["승하차"].round(1).astype(str) + "명)").tolist()
+                pick_i = p2.selectbox("정류장", range(len(pool)), format_func=lambda i: labels_p[i])
+        if len(pool):
+            row = pool.iloc[pick_i]
+            FAC = load_facilities()
+            lat0, lon0 = float(row["Y좌표"]), float(row["X좌표"])
+            dy = (FAC["위도"] - lat0) * 111_000
+            dx = (FAC["경도"] - lon0) * 111_000 * math.cos(math.radians(lat0))
+            FAC = FAC.assign(거리=np.hypot(dx, dy).round(0))
+            near = FAC[FAC["거리"] <= 700]
+            figp = go.Figure()
+            for rad, colr in ((300, "#3767B0"), (500, "#7d5bb5")):
+                ang = np.linspace(0, 2 * np.pi, 73)
+                figp.add_trace(go.Scattermap(
+                    lat=lat0 + rad / 111_000 * np.sin(ang), lon=lon0 + rad / (111_000 * math.cos(math.radians(lat0))) * np.cos(ang),
+                    mode="lines", line=dict(color=colr, width=2), hoverinfo="skip",
+                    name="300m (초중고·병원 기준)" if rad == 300 else "500m (대학 기준)"))
+            for kind, colr, sym in (("초중고", "#2f9e6e", "school"), ("대학", "#7d5bb5", "college"), ("병원", "#d9534f", "hospital")):
+                fk = near[near["종류"] == kind]
+                if len(fk):
+                    figp.add_trace(go.Scattermap(lat=fk["위도"], lon=fk["경도"], mode="markers+text", name=kind,
+                                                 marker=dict(size=13, color=colr), text=fk["이름"], textposition="top center",
+                                                 textfont=dict(size=12, color=colr),
+                                                 hovertemplate="%{text}<br>정류장에서 %{customdata:,}m<extra></extra>",
+                                                 customdata=fk["거리"]))
+            figp.add_trace(go.Scattermap(lat=[lat0], lon=[lon0], mode="markers+text", name="고른 정류장",
+                                         marker=dict(size=18, color=ORANGE if fac_kind == "신중하게 볼 곳" else BLUE),
+                                         text=[row["정류소명"]], textposition="bottom center",
+                                         textfont=dict(size=14, color=INK), hoverinfo="skip"))
+            figp.update_layout(map=dict(style="white-bg", center={"lat": lat0, "lon": lon0}, zoom=14.6,
+                                        layers=[{"source": GU, "type": "fill", "color": "#f3f5f9", "below": "traces"},
+                                                {"source": GU, "type": "line", "color": "#c9ced6", "line": {"width": 1}, "below": "traces"}]),
+                               height=460, margin=dict(l=0, r=0, t=0, b=0),
+                               legend=dict(y=0.99, x=0.01, bgcolor="rgba(255,255,255,0.9)"))
+            mcol2, tcol2 = st.columns([1.7, 1])
+            mcol2.plotly_chart(figp, width="stretch", config={"scrollZoom": True, "displaylogo": False,
+                                                               "displayModeBar": True, "modeBarButtons": [["resetViewMap"]]})
+            in300 = near[((near["종류"] != "대학") & (near["거리"] <= 300)) | ((near["종류"] == "대학") & (near["거리"] <= 500))]
+            items = "".join(f"<li><b>{r.이름}</b> <span>{r.종류} · {int(r.거리)}m</span></li>"
+                            for r in in300.sort_values("거리").itertuples()) or "<li>기준 거리 안에 학교·대학·병원이 없어요.</li>"
+            tcol2.markdown(f"""<div class="vbox"><div class="vh">{row['정류소명']} 주변</div>
+<ul class="faclist">{items}</ul>
+<div style="color:#5b6573;font-size:0.85rem;margin-top:8px">원 안쪽(초중고·병원 300m, 대학 500m)에 있는 시설만 세었어요.
+대안 정류장까지 걸어서 {row['걷는시간_분']:.1f}분이에요.</div></div>""", unsafe_allow_html=True)
         st.markdown('<p class="foot">학교는 서울 초·중·고등학교 1,313곳(전국초중등학교위치표준데이터)과 대학 캠퍼스 57곳(대학 주소를 '
                     '카카오 주소 검색으로 좌표로 바꿈, 캠퍼스가 넓어 500m), 병원은 병원급 이상 '
                     '의료기관과 보건소 685곳(서울시 병의원 위치 정보)이에요. 동네 의원은 1만 곳이 넘어 거의 모든 정류장 근처에 '
