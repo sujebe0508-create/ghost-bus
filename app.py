@@ -26,7 +26,8 @@ BLUE, ORANGE, AQUA, AMBER, GRAY = "#3767B0", "#E2972A", "#86ACE0", "#56657A", "#
 # 유형 4개: 색은 늘 이 순서로 고정(필터가 바뀌어도 같은 유형은 같은 색)
 TYPE_ORDER = ["늘 비고, 가까이 대안 있음", "늘 비고, 대안이 멂", "주말에만 빔", "평일에만 빔"]
 TYPE_COLOR = dict(zip(TYPE_ORDER, [BLUE, ORANGE, AQUA, AMBER]))
-WALK_M_PER_MIN = 80  # 사람 걷는 속도: 분당 약 80m
+WALK_M_PER_MIN = 80
+MERGE_GAP = 490  # 서울 버스 정류장 사이 간격의 75%가 491m 이하 (prep_merge.py)  # 사람 걷는 속도: 분당 약 80m
 ELDER_AVG = 20.7  # 서울 65세 이상 인구 비율(%), 2026년 3분기
 
 pio.templates["bus"] = go.layout.Template(layout=dict(
@@ -80,6 +81,14 @@ def load_daily():
 @st.cache_data
 def load_neighbors():
     return pd.read_csv("stop_neighbors.csv", dtype={"NODE_ID": str, "노선명": str})
+
+
+@st.cache_data
+def load_merge():
+    try:
+        return pd.read_csv("stops_merge.csv", dtype={"NODE_ID": str})
+    except FileNotFoundError:
+        return None
 
 
 @st.cache_data
@@ -267,6 +276,8 @@ html, body, [class*="css"], .stMarkdown, button, input, textarea, label {font-fa
 .sum-c .s {font-size:0.88rem; color:#5b6573; line-height:1.55;}
 .sum-k {margin-top:14px; background:#1d3f7a; color:#fff; border-radius:10px; padding:12px 16px; font-size:1rem; line-height:1.6;}
 .sum-k b {color:#ffc93c;}
+.sum-l {margin-top:8px; font-size:0.85rem; color:#5b6573; line-height:1.6; word-break:keep-all;}
+.sum-l b {color:#1f2733; margin-right:6px;} .sum-l span {color:#8a93a0;}
 @media (max-width: 900px) {.sum-row {flex-direction:column;}}
 .fac2 {display:flex; gap:14px; margin:6px 0 8px 0;}
 .fac2 .fc {flex:1; border-radius:14px; padding:18px 22px; background:#f4f7fc; border-left:8px solid #3767B0;}
@@ -419,7 +430,14 @@ if "학교_300m" in ghosts.columns and n_cand:
     _c = ghosts[ghosts["대안가까움"]]
     _none = int(((_c["학교_300m"].fillna(0) == 0) & (_c["병원_300m"].fillna(0) == 0)
                  & (_c["대학_500m"].fillna(0) == 0 if "대학_500m" in _c else True)).sum())
-    s3 += f" 후보 중 주변에 학교·대학·병원이 없는 <b>{_none:,}곳</b>부터 살펴봐요."
+    _mg = load_merge()
+    if _mg is not None:
+        _cc = _c.assign(NODE_ID=_c["NODE_ID"].astype(str)).merge(_mg[["NODE_ID", "합친후간격_m"]], on="NODE_ID", how="left")
+        _nf = (_cc["학교_300m"].fillna(0) == 0) & (_cc["병원_300m"].fillna(0) == 0) & (_cc["대학_500m"].fillna(0) == 0 if "대학_500m" in _cc else True)
+        _first = int((_nf & (_cc["합친후간격_m"] <= MERGE_GAP)).sum())
+        s3 += f" 주변에 학교·대학·병원이 없고 합쳐도 간격이 괜찮은 <b>{_first:,}곳</b>부터 살펴봐요."
+    else:
+        s3 += f" 후보 중 주변에 학교·대학·병원이 없는 <b>{_none:,}곳</b>부터 살펴봐요."
 st.markdown(f"""<div class="sum">
  <div class="sum-h">한눈에 정리 <span>· 지금 고른 조건 기준 ({basis}, 하루 {ghost_max}명 이하, {walk_max}분)</span></div>
  <div class="sum-row">
@@ -429,6 +447,8 @@ st.markdown(f"""<div class="sum">
  </div>
  <div class="sum-k">정리하면, <b>이용객 수만 보고 판단하면 안 돼요.</b> 언제 비는지와 대안이 얼마나 먼지를 같이 보고,
  후보부터 현장을 살펴봐요.</div>
+ <div class="sum-l"><b>데이터의 한계</b> 2026년 10월 한 달 자료예요. 내릴 때 카드를 안 찍은 사람은 빠지고, 거리는 직선거리예요.
+ 20명 기준은 공식 기준이 아니고, 옮길 자리는 앞뒤 정류장 한가운데만 제시했어요. <span>(자세한 내용은 ④ 탭)</span></div>
 </div>""", unsafe_allow_html=True)
 
 tab1, tab2, tab3, tab4 = st.tabs(["어디에 있나", "왜 비었을까", "알맞은 자리에 있나", "데이터는 이렇게"])
@@ -1032,6 +1052,41 @@ with tab3:
         "걷는시간_분": "대안까지 걷는 시간(분)", "대안": "가장 가까운 대안 정류장 (노선)", "노선종류": "서는 버스"}).round(1),
         hide_index=True, width="stretch", height=320)
 
+    # ---- 04-3: 합치면? 옮기면? ----
+    mg = load_merge()
+    if mg is None:
+        st.warning("04-3(합치면? 옮기면?)은 stops_merge.csv 파일이 있어야 보여요. app.py와 같은 폴더에 올려 주세요.")
+    else:
+        cm = ghosts[ghosts["대안가까움"]].copy()
+        cm["NODE_ID"] = cm["NODE_ID"].astype(str)
+        cm = cm.merge(mg, on="NODE_ID", how="left")
+        if len(cm):
+            ok = cm["합친후간격_m"] <= MERGE_GAP
+            n_ok, n_mv = int(ok.sum()), int((~ok).sum())
+            nofac = None
+            if "학교_300m" in cm.columns:
+                nofac = (cm["학교_300m"].fillna(0) == 0) & (cm["병원_300m"].fillna(0) == 0) & (cm.get("대학_500m", pd.Series(0, index=cm.index)).fillna(0) == 0)
+            mv_m = cm.loc[~ok, "가운데까지_m"].mean() if n_mv else 0
+            section("04-3", f"후보 {len(cm):,}곳 중 {n_ok:,}곳은 합쳐도 앞뒤 간격이 서울 보통 수준이다",
+                    f"후보 정류장을 하나 빼면 앞 정류장과 뒤 정류장 사이가 얼마나 벌어지는지 쟀어요(직선거리). "
+                    f"서울 버스 정류장 사이 간격은 4곳 중 3곳이 약 {MERGE_GAP}m 이하예요. 빼도 이 안이면 <b>합쳐도 무리 없음</b>, "
+                    f"넘으면 간격이 너무 벌어지니 <b>옮기기 검토</b>로 나눴어요. 옮길 자리는 앞뒤 정류장의 한가운데를 출발점으로 잡았어요.")
+            first = f"<br><b>그중 주변 시설도 없는 {int((ok & nofac).sum()):,}곳</b>이 가장 먼저 볼 곳이에요." if nofac is not None else ""
+            st.markdown(f"""<div class="fac2">
+ <div class="fc b"><div class="k">합쳐도 무리 없음</div><div class="v">{n_ok:,}<small>곳</small></div>
+  <div class="d">이 정류장을 빼도 앞뒤 정류장 사이가 {MERGE_GAP}m 이하예요.{first}</div></div>
+ <div class="fc o"><div class="k">옮기기 검토</div><div class="v">{n_mv:,}<small>곳</small></div>
+  <div class="d">빼면 앞뒤 간격이 {MERGE_GAP}m를 넘어요.<br>앞뒤 정류장 한가운데로 옮기면 평균 <b>{mv_m:,.0f}m</b>만 움직이면 돼요.</div></div>
+</div>""", unsafe_allow_html=True)
+            with st.expander("정류장별로 보기 (눌러서 펼치기)"):
+                cm["판정"] = np.where(ok, "합쳐도 무리 없음", "옮기기 검토")
+                q = st.text_input("정류장 이름으로 찾기", key="merge_q", placeholder="예: 형제봉입구")
+                view = cm[cm["정류소명"].str.contains(q, na=False)] if q else cm
+                st.dataframe(view.sort_values(["판정", "합친후간격_m"])[["정류소명", "구", "노선명", "앞_이름", "뒤_이름", "합친후간격_m", "판정", "가운데까지_m"]].rename(columns={
+                    "정류소명": "정류장", "노선명": "노선", "앞_이름": "앞 정류장", "뒤_이름": "뒤 정류장",
+                    "합친후간격_m": "빼면 앞뒤 간격(m)", "가운데까지_m": "한가운데까지(m)"}),
+                    hide_index=True, width="stretch", height=320)
+
     # ---- 확인: 썰렁한 정류장은 정말 더 붙어 있나 ----
     others = d[~d["유령"]]
     if len(ghosts) and len(others):
@@ -1112,6 +1167,7 @@ with tab4:
 5. 기점·종점, 회차지·차고지, 임시 정류장, 서울 밖 구간은 기본으로 뺐다(아래에서 바꿀 수 있음).
 6. 노선 이름이 구 이름 + 숫자(종로13, 강서05)로 시작하면 마을버스로 보고, 정류장을 '마을버스만 / 둘 다 / 일반 버스만'으로 나눴다. 위쪽 조건의 '마을버스 정류장'과 03-4 그래프가 이 구분을 쓴다.
 7. 노선이 여러 개 서는 정류장은 노선마다 앞뒤 정류장 거리가 다르다. 기본은 가장 가까운 노선의 값이고, 위쪽 조건의 '대안 기준'에서 '모든 노선에서 가까워야'를 고르면 노선마다 구한 거리 중 가장 먼 값을 쓴다.
+8. 후보 정류장을 뺐을 때 앞 정류장과 뒤 정류장 사이 직선거리를 구했다(노선이 여러 개면 가장 먼 값). 서울 정류장 간격의 75%인 약 490m 이하면 '합쳐도 무리 없음', 넘으면 '옮기기 검토'로 나누고, 앞뒤 정류장의 한가운데를 옮길 자리의 출발점으로 잡았다(prep_merge.py).
 """)
     # 왜 20명인가: 기준별로 몇 곳이 들어오는지
     med = base["승하차"].median()
@@ -1135,7 +1191,7 @@ with tab4:
 - 이용이 적어도 병원, 복지관, 학교 앞처럼 꼭 필요한 정류장일 수 있다. 그래서 결론은 '없앨 정류장'이 아니라 '먼저 살펴볼 정류장'이다.
 - 한 달(2026년 10월) 자료라 계절에 따라 달라질 수 있다.
 - 썰렁 기준(기본 하루 승하차 20명)은 공식 기준이 아니라 이 프로젝트에서 정한 값이다.
-- 대안 정류장이 가까운지와 주변 시설만 봤고, 정류장을 어디로 옮기면 좋을지(새 위치)는 정하지 못했다. 다음 단계로 남긴다.
+- 옮길 자리는 앞뒤 정류장의 한가운데를 출발점으로만 잡았다. 실제 자리는 주변 인구, 걷는 길, 버스가 설 수 있는지를 보고 정해야 해서 다음 단계로 남긴다.
 """)
     with st.container(key="chart_bar_exclude"):
         bar_title("제외 기준 (바꾸면 모든 그래프가 다시 계산돼요)")
