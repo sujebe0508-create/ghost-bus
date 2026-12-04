@@ -1,7 +1,9 @@
 """
-서울의 썰렁한 버스 정류장 대시보드 (별명: 유령 정류장)
+서울의 썰렁한 버스 정류장 대시보드
 실행: streamlit run app.py
-필요 파일: stops_summary.csv (prep.py로 만든 정리 표), seoul_gu.geojson (구 경계)
+필요 파일: stops_summary.csv, stops_daily.csv, stop_routes.csv, stop_neighbors.csv (prep.py),
+          stops_facility.csv, facilities.csv, gu_elderly.csv (prep_facility.py),
+          stops_merge.csv (prep_merge.py), seoul_gu.geojson (구 경계)
 """
 import json
 import math
@@ -523,7 +525,7 @@ with tab1:
             marker=dict(color=color, line=dict(width=0)),
             hovertemplate="<b>%{y}</b><br>" + name + " %{x}곳<extra></extra>"))
     if only_keep:
-        labels2 = [f"   {k}곳 (유령 {g}곳 중)" for k, g in zip(gu["지켜야 할 정류장"], gu["유령"])]
+        labels2 = [f"   {k}곳 (썰렁 {g}곳 중)" for k, g in zip(gu["지켜야 할 정류장"], gu["유령"])]
         xend = gu["지켜야 할 정류장"]
     else:
         labels2 = [f"   전체 {t:,}곳 중 {g}곳 ({r:.1f}%)" + (f" · 주황 {k}곳" if k else "")
@@ -1189,7 +1191,7 @@ with tab4:
 - 내릴 때 카드를 찍지 않는 사람이 있어 하차는 실제보다 적게 잡힐 수 있다.
 - 거리는 직선거리라 실제로 걷는 길은 더 길 수 있다.
 - 이용이 적어도 병원, 복지관, 학교 앞처럼 꼭 필요한 정류장일 수 있다. 그래서 결론은 '없앨 정류장'이 아니라 '먼저 살펴볼 정류장'이다.
-- 한 달(2026년 10월) 자료라 계절에 따라 달라질 수 있다.
+- 한 달(2026년 10월) 자료라 계절에 따라 달라질 수 있다. 다만 10월을 앞 절반과 뒤 절반으로 나눠 다시 세어 봐도 기본 설정의 썰렁한 정류장 267곳 중 257곳은 두 기간 모두 20명 이하였고, 267곳 모두 30명 이하였다. 한 달 안에서 우연히 적게 나온 정류장은 거의 없다.
 - 썰렁 기준(기본 하루 승하차 20명)은 공식 기준이 아니라 이 프로젝트에서 정한 값이다.
 - 옮길 자리는 앞뒤 정류장의 한가운데를 출발점으로만 잡았다. 실제 자리는 주변 인구, 걷는 길, 버스가 설 수 있는지를 보고 정해야 해서 다음 단계로 남긴다.
 """)
